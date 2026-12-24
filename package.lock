@@ -11,8 +11,8 @@ Lock {
       name: "leikari"
       url: "https://github.com/aoprisan/leikari.git"
       version: "0.1.0"
-      commit: "3571e7224946e6d9321509c46072db44e1b311b3"
-      hash: "blake3:fe94e915b2bbb6603e92d78bccda41c3ccc2a24406c1936729218414a4590a71"
+      commit: "c3eea394794bde0213e8d6557ef75a287a861d69"
+      hash: "blake3:3bd6a205537091b48704103b247c23dcc57f655e997fce2f07e17b5ba5e30f71"
       caps: [.Clock, .Random, .Scheduler]
     }
     LockedDep {
