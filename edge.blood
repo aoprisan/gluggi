@@ -1,0 +1,132 @@
+/// Where the plant meets MQTT: one thread that owns the client, the outbox and nothing else.
+namespace gluggi
+
+priv const MS: u64 = 1000000
+
+/// How long a call to the client may take when nothing arrives. A state that the plant has just reported
+/// waits at most this long.
+priv const TURN: u64 = 20 * MS
+
+/// How long the last states may take to reach the server when we are asked to stop.
+priv const LAST_WORDS: u64 = 5 * SECOND
+
+fn complain(line: str) needs { std.sys.Stdio } { std.sys.Stdio.eprintln("gluggi: $line") }
+
+/// The client's options. The server says `offline` for us when we vanish, and we say it when we leave.
+pub fn session(move username: Option<str>, move password: Option<Vec<u8>>) -> skeyti.Options {
+    let will = skeyti.Will { topic: STATUS, payload: std.bytes.of_str("offline"), qos: 1, retain: true }
+    // A clean session: subscriptions are made again with every connection, and the outbox knows what to
+    // send again. Targets come back by themselves, because the server retains them.
+    skeyti.Options {
+        connect: skeyti.Connect { client_id: "gluggi-controller", keep_alive: 10, will: .Some(will), username, password },
+        will_on_leaving: true,
+    }
+}
+
+priv const STATUS: str = "greenhouse/controller"
+
+priv fn wanted(names: Vec<str>) -> Vec<skeyti.Subscription> {
+    let all: Vec<skeyti.Subscription> = []
+    for n in names {
+        // A lost reading is replaced by the next one. A lost target is not.
+        all.push(skeyti.Subscription { filter: "greenhouse/$n/temperature", qos: 0 })
+        all.push(target_of(n))
+        all.push(skeyti.Subscription { filter: "greenhouse/$n/reset", qos: 1 })
+    }
+    all
+}
+
+priv fn target_of(name: str) -> skeyti.Subscription { skeyti.Subscription { filter: "greenhouse/$name/target", qos: 1 } }
+
+/// Asks for `filters`. Offline is no failure: every new connection asks for everything.
+priv fn subscribe(mut c: skeyti.Client, filters: Vec<skeyti.Subscription>) needs { std.sys.Stdio } {
+    try { let _ = c.subscribe(filters)? } catch {
+        skeyti.RequestError.Offline => (),
+        e => complain("cannot subscribe: $e"),
+    }
+}
+
+/// Hands the client what is due, as far as it takes it.
+priv fn publish_due(mut c: skeyti.Client, mut outbox: Outbox) {
+    while outbox.next() is .Some(slot) {
+        let m = outbox.message(slot)
+        let ticket = try {
+            c.publish(skeyti.Message { topic: m.topic, payload: std.bytes.of_str(m.payload), qos: 1, retain: true })?
+        } catch {
+            // The client's queue is full: our topics and payloads are always valid. The message stays due.
+            _ => { return },
+        }
+        outbox.sent(slot, ticket.number())
+    }
+}
+
+/// Runs until a signal asks to stop, or the server refuses us for good. Answers the exit status.
+pub fn run_edge(p: Plant, names: Vec<str>, mut c: skeyti.Client, signals: std.sys.SignalWatcher) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio, std.sys.Signals, skeyti.Store }
+{
+    let outbox = Outbox.new()
+    outbox.put(Outgoing { topic: STATUS, payload: "online" })
+    // A message the plant had no room for. Nothing more is read from the network until it has, so the
+    // server feels the pressure and not our memory.
+    let held: Option<Inbound> = .None
+    let deadline: Option<u64> = .None
+    let ended = false
+    loop {
+        // Always first: this is what keeps the plant from standing still while we wait for room in it.
+        while !ended {
+            match move p.take() {
+                .Message(m) => outbox.put(move m),
+                .Nothing => break,
+                .End => { ended = true },
+            }
+        }
+        publish_due(mut c, mut outbox)
+
+        if held is .Some(m) {
+            if !p.offer(m) { std.sys.Clock.sleep(std.time.nanos(MS)); continue() }
+            // The server still has the target, and sends it again to whoever asks.
+            if m is .Reset { zone } { subscribe(mut c, [target_of(names[zone])]) }
+            held = .None
+        }
+
+        if deadline is .Some(end) {
+            if ended && outbox.is_settled() { return 0 }
+            if now() >= end { complain("stopped before the server had every state"); return 1 }
+        } else if (signals_pending(signals)) {
+            complain("stopping")
+            p.finish()
+            deadline = .Some(now() + LAST_WORDS)
+        }
+        if c.is_stopped() { complain("the server refused us for good"); return 1 }
+
+        match move c.next(TURN) {
+            .Some(.Connected(_)) => {
+                complain("connected")
+                subscribe(mut c, wanted(names))
+                outbox.repeat_all()
+            },
+            .Some(.Disconnected(why)) => complain("disconnected: $why"),
+            .Some(.Subscribed { grants, .. }) => {
+                if (grants.find_index { g => !(g is .Granted(_)) }).is_some() { complain("the server refused a subscription"); return 1 }
+            },
+            .Some(.Published { ticket, outcome }) => {
+                // MQTT 3.1.1 has no refusal. Anything but an acknowledgement means: send the newest again.
+                outbox.ended(ticket.number(), outcome is .Acknowledged)
+            },
+            .Some(.Received { message, .. }) => if deadline.is_none() {
+                match decode(names, message) {
+                    .Ok(m) => { held = .Some(m) },
+                    // The topic is one that we asked for. The payload is anybody's, and stays out of the log.
+                    .Err(why) => complain("ignored a message for ${message.topic}: $why"),
+                }
+            },
+            _ => (),
+        }
+        continue()
+    }
+}
+
+/// Whether we were asked to stop. If that cannot be found out, the answer is yes.
+priv fn signals_pending(w: std.sys.SignalWatcher) -> bool needs { std.sys.Signals } {
+    try { std.sys.Signals.try_recv(w)?.is_some() } catch { _ => true }
+}

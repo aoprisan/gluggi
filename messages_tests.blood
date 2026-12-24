@@ -1,0 +1,78 @@
+namespace gluggi.tests
+
+fn names() -> Vec<str> { ["north", "south"] }
+
+fn message(topic: str, payload: str) -> skeyti.Message { skeyti.Message { topic: topic.clone(), payload: std.bytes.of_str(payload) } }
+
+fn read(topic: str, payload: str) -> Result<gluggi.Inbound, gluggi.Refusal> { gluggi.decode(names(), message(topic, payload)) }
+
+fn milli(text: str) -> Option<i64> { gluggi.parse_milli(std.bytes.of_str(text)) }
+
+test "temperatures are read exactly, and nothing else is" {
+    assert milli("21.5") == .Some(21500)
+    assert milli("-0.25") == .Some(-250)
+    assert milli("100") == .Some(100000)
+    assert milli("7.125") == .Some(7125)
+    let bad: Vec<str> = ["", "-", ".", ".5", "5.", "1000", "1.2345", " 1", "1 ", "1e3", "nan", "+1", "--1", "1,5", "1.-5"]
+    for text in bad { assert milli(text).is_none() }
+}
+
+test "a temperature that is written comes back the same" {
+    verify.property(seed: 1, trials: 500) { mut t =>
+        let n = t.pick(1999999).to_i64() - 999999
+        milli(gluggi.show_milli(n)) == .Some(n)
+    }
+}
+
+test "any bytes at all are read or refused" {
+    verify.property(seed: 2, trials: 1000) { mut t =>
+        let some: Vec<u8> = ['-', '.', '0', '9', '1', ' ', 0, 255]
+        let bytes: Vec<u8> = []
+        for _ in 0..t.pick(9) { bytes.push(some[t.pick(8)]) }
+        if gluggi.parse_milli(bytes) is .Some(n) { n > -1000000 && n < 1000000 } else { true }
+    }
+}
+
+test "messages find their zone" {
+    assert read("greenhouse/south/temperature", "21.5") == .Ok(.Reading { zone: 1, milli: 21500 })
+    assert read("greenhouse/north/target", "-3") == .Ok(.Target { zone: 0, milli: -3000 })
+    assert read("greenhouse/north/reset", "") == .Ok(.Reset(0))
+}
+
+test "messages that make no sense are refused by reason" {
+    assert read("greenhouse/west/temperature", "1") == .Err(.UnknownTopic)
+    assert read("greenhouse/north", "1") == .Err(.UnknownTopic)
+    assert read("greenhouse/north/vent", "open") == .Err(.UnknownTopic)
+    assert read("greenhouse/north/target/x", "1") == .Err(.UnknownTopic)
+    assert read("greenhouse/north/temperature", "warm") == .Err(.NotATemperature)
+    assert read("greenhouse/north/temperature", "100.001") == .Err(.OutOfRange)
+    assert read("greenhouse/north/target", "-50.5") == .Err(.OutOfRange)
+}
+
+test "only a target may be retained" {
+    let old = message("greenhouse/north/temperature", "21")
+    old.retain = true
+    assert gluggi.decode(names(), old) == .Err(.Retained)
+    old.topic = "greenhouse/north/reset"
+    assert gluggi.decode(names(), old) == .Err(.Retained)
+    old.topic = "greenhouse/north/target"
+    assert gluggi.decode(names(), old) == .Ok(.Target { zone: 0, milli: 21000 })
+}
+
+test "reports become messages" {
+    let z = gluggi.Zone.new(22000)
+    let both = z.reports(1)
+    let state = gluggi.encode(names(), both[0])
+    assert state.topic == "greenhouse/south/state"
+    assert state.payload == "{\"mode\":\"waiting\",\"temperature\":null,\"target\":22,\"vent\":\"closed\"}"
+    z.handle(.Average { zone: 1, milli: 24250 }, 1, 100)
+    let both = z.reports(1)
+    assert gluggi.encode(names(), both[0]).payload == "{\"mode\":\"watching\",\"temperature\":24.25,\"target\":22,\"vent\":\"open\"}"
+    assert gluggi.encode(names(), both[1]) == gluggi.Outgoing { topic: "greenhouse/south/vent", payload: "open" }
+}
+
+test "names that would change the topic are no zone names" {
+    assert gluggi.is_zone_name("bed_7-b")
+    let bad: Vec<str> = ["", "a/b", "+", "#", "a b", "$$SYS", "é", "a\"b"]
+    for name in bad { assert !gluggi.is_zone_name(name) }
+}

@@ -1,0 +1,37 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "kvisl"
+      url: "https://github.com/aoprisan/kvisl.git"
+      version: "0.1.0"
+      commit: "3b77b6d6f4b448d8a571ff42d57aca1aa2d61d5a"
+      hash: "blake3:cb6567f354f6d99cfb82876c052196bbbc1cdf25e0b41417be09b43cd0de237a"
+    }
+    LockedDep {
+      name: "leikari"
+      url: "https://github.com/aoprisan/leikari.git"
+      version: "0.1.0"
+      commit: "3571e7224946e6d9321509c46072db44e1b311b3"
+      hash: "blake3:fe94e915b2bbb6603e92d78bccda41c3ccc2a24406c1936729218414a4590a71"
+      caps: [.Clock, .Random, .Scheduler]
+    }
+    LockedDep {
+      name: "skeyti"
+      url: "https://github.com/aoprisan/skeyti.git"
+      version: "0.1.0"
+      commit: "027f1f69d7a55749b6d31c0eb13fc488a17d12b2"
+      hash: "blake3:9baaac0a0be882839d0a89df7f325a135dba817aee7de0905e4638960628d0aa"
+      caps: [.Clock, .Net]
+    }
+    LockedDep {
+      name: "verify"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.22"
+      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
+      hash: "blake3:dc40d281d9ab28f910596b38fd177a0c8042bfa2a74fbcf88ef51d1455dc1e67"
+      path: "pkg/verify"
+      test_only: true
+    }
+  ]
+}

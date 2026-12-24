@@ -1,0 +1,209 @@
+/// The threads: one for each stream, and one for each zone's actor.
+///
+/// ```text
+///   edge --> readings --> [averages] --> mailbox per zone --> [actor] --> reports --> [changes] --> wire --> edge
+///     \______ targets _________________/
+/// ```
+///
+/// Every arrow is a bounded channel. A thread that finds the next one full waits, and the edge is where the
+/// circle is broken: it always empties `wire` before it waits for room, so nobody waits for ever.
+namespace gluggi
+
+pub const SECOND: u64 = 1000000000
+
+/// How long the inbound stream waits for a reading before it looks at the clock.
+priv const LOOK_UP: u64 = SECOND / 20
+
+priv const ROOM: u64 = 64
+
+pub struct Settings {
+    pub names: Vec<str>,
+    /// Until a target comes in.
+    pub target: i64 = 22000,
+    /// One average for each zone in each window.
+    pub window: u64 = 5000000000,
+    /// Silence after which a sensor counts as gone. Longer than `window`.
+    pub patience: u64 = 30000000000,
+}
+
+/// The time everything is measured on.
+pub fn now() -> u64 { std.sync.wait_clock_ns() }
+
+// The inbound stream: readings of all zones in one channel, averages out to the zones' mailboxes.
+
+@derive(Copy, Eq, Show)
+pub struct Sample { pub zone: u64, pub milli: i64 }
+
+struct WallClock {}
+impl kvisl.Clock for WallClock { fn now(mut _c: Self) -> u64 { std.sync.wait_clock_ns() } }
+
+struct ByZone {}
+impl kvisl.Route<kvisl.Stamped<Sample>> for ByZone { fn key(mut _f: Self, s: kvisl.Stamped<Sample>) -> u64 { s.value.zone } }
+/// Every message to a mailbox that comes from the stream is an average. A struct of its own because of compiler
+/// finding 1 in CLAUDE.md.
+struct ToZone {}
+impl kvisl.Route<ZoneMsg> for ToZone { fn key(mut _f: Self, m: ZoneMsg) -> u64 { if m is .Average { zone, .. } { zone } else { 0 } } }
+
+struct Mean { sum: i64 = 0, count: i64 = 0 }
+impl kvisl.Fold<kvisl.Stamped<Sample>, i64> for Mean {
+    fn add(mut f: Self, move s: kvisl.Stamped<Sample>) { f.sum = f.sum + s.value.milli; f.count = f.count + 1 }
+    fn finish(mut f: Self) -> i64 {
+        let mean = f.sum / f.count
+        f.sum = 0
+        f.count = 0
+        mean
+    }
+}
+
+struct ToMail {}
+impl kvisl.Step<kvisl.Keyed<i64>, ZoneMsg> for ToMail {
+    fn step(mut _f: Self, move k: kvisl.Keyed<i64>) -> ZoneMsg { .Average { zone: k.key, milli: k.value } }
+}
+
+/// Ends when `readings` is closed and empty, after the averages of the window it was in. Closes the
+/// mailboxes then.
+fn run_inbound(readings: std.sync.Channel<kvisl.Stamped<Sample>>, window: u64, mailboxes: Vec<std.sync.Channel<ZoneMsg>>) {
+    let zones = mailboxes.len_linear()
+    let sinks = Vec.new_linear<std.sync.Sink<ZoneMsg>>()
+    for i in 0..zones { sinks.push_linear(mailboxes.view_linear()[i].sink()) }
+    let averages = kvisl.tumbling_fold_by_live(kvisl.from_channel_live(readings, LOOK_UP, WallClock {}), window, zones, ByZone {}, Mean {})
+    let mail: kvisl.ScanSource<kvisl.Keyed<i64>, ToMail, kvisl.TumblingFoldByLiveSource<Sample, i64, Mean, ByZone, kvisl.ChannelLiveSource<Sample, WallClock>>> = kvisl.ScanSource { op: kvisl.Scan.new(ToMail {}), source: move averages }
+    let _ = kvisl.send_by(mut mail, move sinks, ToZone {})
+}
+
+// The outbound stream: whatever the actors say, less what they said before, as messages.
+
+/// Each zone has two topics.
+struct ByTopic {}
+impl kvisl.Route<kvisl.Stamped<Report>> for ByTopic {
+    fn key(mut _f: Self, r: kvisl.Stamped<Report>) -> u64 { r.value.zone * 2 + (if r.value.body is .Vent(_) { 1 } else { 0 }) }
+}
+
+struct Encode { names: Vec<str> }
+impl kvisl.Step<kvisl.Stamped<Report>, Outgoing> for Encode {
+    fn step(mut f: Self, move r: kvisl.Stamped<Report>) -> Outgoing { encode(f.names, r.value) }
+}
+
+/// Ends when `reports` is closed and empty, or the edge has closed `wire`.
+fn run_outbound(reports: std.sync.Channel<kvisl.Stamped<Report>>, names: Vec<str>, wire: std.sync.Channel<Outgoing>) {
+    let changes = kvisl.changes_by(kvisl.from_channel(reports), names.len() * 2, ByTopic {})
+    let messages: kvisl.ScanSource<kvisl.Stamped<Report>, Encode, kvisl.ChangesBySource<Report, ByTopic, kvisl.ChannelSource<kvisl.Stamped<Report>>>> = kvisl.ScanSource { op: kvisl.Scan.new(Encode { names: names.clone() }), source: move changes }
+    let _ = kvisl.send_all(mut messages, wire.sink())
+}
+
+// The actors.
+
+/// The actor of zone number `zone`. It owns the `Zone`; everybody else only sends to `mailbox`.
+fn run_zone(
+    group: leikari.Group,
+    zone: u64,
+    mailbox: std.sync.Channel<ZoneMsg>,
+    reports: std.sync.Channel<kvisl.Stamped<Report>>,
+    settings: Settings,
+) -> leikari.Exit needs { std.sys.Clock } {
+    let timers = leikari.Timers.new<ZoneMsg>()
+    timers.after(0, .Tick)
+    let beat = std.num.max(settings.patience / 10, 1)
+    let exit = group.run_timed(zone, mailbox, timers, .None,
+        { => Zone.new(settings.target) },
+        { (mut z: Zone, move m: ZoneMsg) -> leikari.Step =>
+            if m is .Tick { timers.after(beat, .Tick) }
+            let at = now()
+            z.handle(m, at, settings.patience)
+            for r in z.reports(zone) {
+                // Nobody is listening any more.
+                if reports.send(kvisl.Stamped { at, value: r }).is_err() { return leikari.Step.Stop }
+            }
+            leikari.Step.Continue
+        },
+        { (mut _z: Zone) -> leikari.Step => leikari.Step.Continue })
+    let _ = leikari.Timers.into_vec(move timers)
+    exit
+}
+
+/// All actors, until the last one has ended. Closes `reports` then.
+fn run_zones(p: Plant, settings: Settings) -> Vec<leikari.Exit> needs { std.sys.Clock, std.tasks.Tasks } {
+    let exits: Vec<leikari.Exit> = []
+    scope {
+        let actors = Vec.new_linear<std.tasks.Task<leikari.Exit, std.tasks.NoError>>()
+        for i in 0..settings.names.len() {
+            actors.push_linear(fork { run_zone(p.group, i, p.mailboxes.view_linear()[i], p.reports, settings) })
+        }
+        for a in move actors { exits.push(std.tasks.Task.join_ok(move a)) }
+    }
+    std.sync.Channel.close(p.reports)
+    exits
+}
+
+/// What the edge holds of a running plant.
+pub struct Plant {
+    priv group: leikari.Group,
+    priv readings: std.sync.Channel<kvisl.Stamped<Sample>>,
+    priv mailboxes: Vec<std.sync.Channel<ZoneMsg>>,
+    priv reports: std.sync.Channel<kvisl.Stamped<Report>>,
+    priv wire: std.sync.Channel<Outgoing>,
+}
+
+/// Runs a plant around `edge`, and ends it when `edge` returns. Answers what `edge` did, and how each actor
+/// ended. Inline, or `edge` could not use the network (compiler finding 2 in CLAUDE.md).
+@inline
+pub fn with_plant<T>(settings: Settings, edge: |Plant| -> T) -> (T, Vec<leikari.Exit>) needs { std.sys.Clock, std.tasks.Tasks } {
+    let zones = settings.names.len()
+    let mailboxes = Vec.new_linear<std.sync.Channel<ZoneMsg>>()
+    for _ in 0..zones { mailboxes.push_linear(kvisl.channel<ZoneMsg>(ROOM)) }
+    let p = Plant {
+        group: leikari.Group.new(.OneForOne, .{}, zones),
+        readings: kvisl.channel(ROOM), mailboxes: move mailboxes, reports: kvisl.channel(ROOM), wire: kvisl.channel(ROOM),
+    }
+    let (answer, exits) = scope {
+        let inbound = fork { run_inbound(p.readings, settings.window, p.mailboxes) }
+        let outbound = fork { run_outbound(p.reports, settings.names, p.wire) }
+        let actors = fork { run_zones(p, settings) }
+        let answer = edge(p)
+        p.abandon()
+        std.tasks.Task.join_ok(move inbound)
+        let exits = std.tasks.Task.join_ok(move actors)
+        std.tasks.Task.join_ok(move outbound)
+        (answer, exits)
+    }
+    let Plant { group, readings, mailboxes, reports, wire } = move p
+    leikari.Group.release(move group)
+    std.sync.Channel.release(move readings)
+    for m in move mailboxes { std.sync.Channel.release(move m) }
+    std.sync.Channel.release(move reports)
+    std.sync.Channel.release(move wire)
+    (answer, exits)
+}
+
+/// Passes `m` on without waiting. False if there is no room now: empty the wire with `take`, and try
+/// the same message again.
+pub fn Plant.offer(p: Plant, m: Inbound) -> bool {
+    match m {
+        .Reading { zone, milli } => p.readings.try_send(kvisl.Stamped { at: now(), value: Sample { zone, milli } }).is_ok(),
+        .Target { zone, milli } => p.mailboxes.view_linear()[zone].try_send(.Target(milli)).is_ok(),
+        .Reset { zone } => { let _ = p.group.restart(zone); true },
+    }
+}
+
+@derive(Eq, Show)
+pub enum Taken { Message { message: Outgoing }, Nothing, End }
+
+/// The next message for the network, without waiting. `End` once the plant has finished.
+pub fn Plant.take(p: Plant) -> Taken {
+    match move p.wire.try_recv() {
+        .Ok(m) => .Message(move m),
+        .Err(why) => if why is .Closed { .End } else { .Nothing },
+    }
+}
+
+/// No more readings. The streams and actors finish what they have, one after the other, until `take`
+/// answers `End`.
+pub fn Plant.finish(p: Plant) { std.sync.Channel.close(p.readings) }
+
+/// Ends everything at once, whoever is waiting for whom. After `End` this changes nothing.
+priv fn Plant.abandon(p: Plant) {
+    std.sync.Channel.close(p.readings)
+    std.sync.Channel.close(p.wire)
+    std.sync.Channel.close(p.reports)
+    for i in 0..p.mailboxes.len_linear() { std.sync.Channel.close(p.mailboxes.view_linear()[i]) }
+}

@@ -1,0 +1,58 @@
+/// The newest message for each topic, and whether the server has it. Pure.
+///
+/// Every message we send is a whole state, so only the newest one for a topic matters. That gives three
+/// things at once: the outbox holds one message per topic however long the network is away, a message
+/// whose outcome is unknown can simply be sent again, and with at most one on its way for each topic an
+/// old state can never arrive after a newer one.
+namespace gluggi
+
+@derive(Eq, Hash)
+priv struct Slot {
+    message: Outgoing,
+    /// Whether the server still has to be told.
+    due: bool,
+    /// The number of the publish that is on its way.
+    flying: Option<u64>,
+}
+
+@derive(Eq, Hash)
+pub struct Outbox { priv slots: Vec<Slot> }
+
+pub fn Outbox.new() -> Outbox { Outbox { slots: [] } }
+
+/// Replaces whatever was there for the same topic.
+pub fn Outbox.put(mut o: Outbox, move message: Outgoing) {
+    let known = o.slots.find_index { s => s.message.topic == message.topic }
+    if known is .Some(i) {
+        o.slots[i].message = move message
+        o.slots[i].due = true
+    } else {
+        o.slots.push(Slot { message: move message, due: true, flying: .None })
+    }
+}
+
+/// A slot that can be sent now. One with a message still on its way has to wait for that.
+pub fn Outbox.next(o: Outbox) -> Option<u64> { o.slots.find_index { s => s.due && s.flying.is_none() } }
+
+pub fn Outbox.message(o: Outbox, slot: u64) -> Outgoing { o.slots[slot].message.clone() }
+
+/// The message of `slot` is on its way as publish number `ticket`.
+pub fn Outbox.sent(mut o: Outbox, slot: u64, ticket: u64) {
+    o.slots[slot].due = false
+    o.slots[slot].flying = .Some(ticket)
+}
+
+/// Publish number `ticket` has ended. Unless the server `has_it`, the topic is due again, with the
+/// message that is the newest by now.
+pub fn Outbox.ended(mut o: Outbox, ticket: u64, has_it: bool) {
+    let .Some(i) = o.slots.find_index { s => s.flying == .Some(ticket) } else { return }
+    o.slots[i].flying = .None
+    if !has_it { o.slots[i].due = true }
+}
+
+/// There is a new connection, perhaps to a server that was restarted and lost what it retained: everything
+/// is due again. What is still on its way has yet to be sent, over this same connection.
+pub fn Outbox.repeat_all(mut o: Outbox) { for s in mut o.slots { if s.flying.is_none() { s.due = true } } }
+
+/// Whether the server has the newest message of every topic.
+pub fn Outbox.is_settled(o: Outbox) -> bool { (o.slots.find_index { s => s.due || s.flying.is_some() }).is_none() }

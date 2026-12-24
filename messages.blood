@@ -1,0 +1,128 @@
+/// What goes over MQTT, as values. Everything here is pure.
+///
+/// ```text
+/// in   greenhouse/ZONE/temperature   21.5
+///      greenhouse/ZONE/target        22      retained: the server remembers it for us
+///      greenhouse/ZONE/reset
+/// out  greenhouse/ZONE/state         {"mode":"watching","temperature":21.5,"target":22,"vent":"closed"}
+///      greenhouse/ZONE/vent          open | closed
+///      greenhouse/controller         online | offline
+/// ```
+///
+/// Temperatures are whole thousandths of a degree Celsius, `milli`, and never floating point.
+namespace gluggi
+
+pub const COLDEST: i64 = -50000
+pub const HOTTEST: i64 = 100000
+
+/// Something the network asks of a zone. Zones go by their place in the list of names.
+@derive(Copy, Eq, Show)
+pub enum Inbound {
+    Reading { zone: u64, milli: i64 },
+    Target { zone: u64, milli: i64 },
+    /// Forget everything and start over.
+    Reset { zone: u64 },
+}
+
+/// Why a message was not taken.
+@derive(Copy, Eq, Show)
+pub enum Refusal {
+    /// Not one of the topics above, or not a zone of ours.
+    UnknownTopic,
+    NotATemperature,
+    /// Outside `COLDEST` to `HOTTEST`.
+    OutOfRange,
+    /// A retained reading was measured nobody knows when, and a retained reset would come again with
+    /// every connection.
+    Retained,
+}
+
+/// Reads one message. The topic and the payload are from the network: anything can be in them.
+pub fn decode(names: Vec<str>, m: skeyti.Message) -> Result<Inbound, Refusal> {
+    let parts = m.topic.split("/")
+    if parts.len() != 3 || parts[0] != "greenhouse" { return .Err(.UnknownTopic) }
+    let .Some(zone) = names.find_index { n => n == parts[1] } else { return .Err(.UnknownTopic) }
+    if parts[2] == "reset" { return if m.retain { .Err(.Retained) } else { .Ok(.Reset(zone)) } }
+    let is_reading = parts[2] == "temperature"
+    if !is_reading && parts[2] != "target" { return .Err(.UnknownTopic) }
+    if is_reading && m.retain { return .Err(.Retained) }
+    let .Some(milli) = parse_milli(m.payload) else { return .Err(.NotATemperature) }
+    if milli < COLDEST || milli > HOTTEST { return .Err(.OutOfRange) }
+    .Ok(if is_reading { .Reading { zone, milli } } else { .Target { zone, milli } })
+}
+
+/// `21.5` as 21500: up to three digits, then up to three more after a dot. No spaces, no exponent.
+pub fn parse_milli(text: [u8]) -> Option<i64> {
+    let negative = text.len() > 0 && text[0] == '-'
+    let at: u64 = if negative { 1 } else { 0 }
+    let whole: u64 = 0
+    let fraction: u64 = 0
+    let n: i64 = 0
+    while at < text.len() && is_digit(text[at]) && whole < 3 {
+        n = n * 10 + digit(text[at])
+        whole = whole + 1
+        at = at + 1
+    }
+    if whole == 0 { return .None }
+    if at < text.len() && text[at] == '.' {
+        at = at + 1
+        while at < text.len() && is_digit(text[at]) && fraction < 3 {
+            n = n * 10 + digit(text[at])
+            fraction = fraction + 1
+            at = at + 1
+        }
+        if fraction == 0 { return .None }
+    }
+    if at != text.len() { return .None }
+    for _ in fraction..3 { n = n * 10 }
+    .Some(if negative { -n } else { n })
+}
+
+priv fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+priv fn digit(b: u8) -> i64 { (b - '0').to_i64() }
+
+/// 21500 as `21.5`, which is also a JSON number.
+pub fn show_milli(milli: i64) -> str {
+    let size = if milli < 0 { -milli } else { milli }
+    let sign = if milli < 0 { "-" } else { "" }
+    let rest = size % 1000
+    if rest == 0 { return "$sign${size / 1000}" }
+    let digits = "${1000 + rest}"
+    let end = digits.len()
+    while digits.byte(end - 1) == '0' { end = end - 1 }
+    "$sign${size / 1000}.${digits[1..end]}"
+}
+
+/// Whether `name` can be a level of a topic: letters, digits, `-` and `_`.
+pub fn is_zone_name(name: str) -> bool {
+    if name.is_empty() || name.len() > 64 { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !(is_digit(b) || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '-' || b == '_') { return false }
+    }
+    true
+}
+
+/// One message to publish. All of ours are retained and hold a whole state, never a change of one, so a
+/// newer message for a topic makes an older one worthless.
+@derive(Eq, Hash, Show)
+pub struct Outgoing { pub topic: str, pub payload: str }
+
+pub fn encode(names: Vec<str>, r: Report) -> Outgoing {
+    let name: view str = names[r.zone]
+    match r.body {
+        .Vent(vent) => Outgoing { topic: "greenhouse/$name/vent", payload: vent.word() },
+        .State { climate, target } => {
+            let (mode, temperature) = match climate {
+                .Waiting => ("waiting", "null"),
+                .Known { milli, .. } => ("watching", show_milli(milli)),
+                .Blind => ("blind", "null"),
+            }
+            let vent = climate.vent().word()
+            Outgoing {
+                topic: "greenhouse/$name/state",
+                payload: "{\"mode\":\"$mode\",\"temperature\":$temperature,\"target\":${show_milli(target)},\"vent\":\"$vent\"}",
+            }
+        },
+    }
+}

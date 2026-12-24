@@ -1,0 +1,74 @@
+namespace gluggi.tests
+
+const PATIENCE: u64 = 100
+
+fn average(milli: i64) -> gluggi.ZoneMsg { .Average { zone: 0, milli } }
+
+/// A zone with target 20 degrees that has been told `all`, at times 1, 2, 3 and so on.
+fn after(all: Vec<gluggi.ZoneMsg>) -> gluggi.Zone {
+    let z = gluggi.Zone.new(20000)
+    for i in 0..all.len() { z.handle(all[i], i + 1, PATIENCE) }
+    z
+}
+
+test "the vent opens above the target, closes below it, and rests in between" {
+    assert after([]).climate.vent() is .Closed
+    assert after([average(20499)]).climate.vent() is .Closed
+    assert after([average(20500)]).climate.vent() is .Open
+    assert after([average(20500), average(19501)]).climate.vent() is .Open
+    assert after([average(20500), average(19501), average(19500)]).climate.vent() is .Closed
+}
+
+test "a new target counts at once" {
+    assert after([average(21000), .Target(25000)]).climate.vent() is .Closed
+    assert after([average(19000), .Target(15000)]).climate.vent() is .Open
+    // Nothing is known about the air yet.
+    assert after([.Target(-50000)]).climate is .Waiting
+}
+
+test "a silent sensor closes the vent, and a reading ends the blindness" {
+    let z = after([average(25000)])
+    z.handle(.Tick, PATIENCE, PATIENCE)
+    assert z.climate.vent() is .Open
+    z.handle(.Tick, PATIENCE + 1, PATIENCE)
+    assert z.climate is .Blind
+    assert z.climate.vent() is .Closed
+    z.handle(average(25000), PATIENCE + 2, PATIENCE)
+    assert z.climate.vent() is .Open
+}
+
+test "targets do not hide a silent sensor" {
+    let z = after([average(25000)])
+    z.handle(.Target(10000), PATIENCE, PATIENCE)
+    z.handle(.Tick, PATIENCE + 1, PATIENCE)
+    assert z.climate is .Blind
+}
+
+test "whatever comes, an open vent means recent warm air" {
+    verify.property(seed: 3, trials: 500) { mut t =>
+        let z = gluggi.Zone.new(20000)
+        let at: u64 = 1
+        // What the last average was, and when it came.
+        let last: Option<(i64, u64)> = .None
+        let ok = true
+        for _ in 0..t.pick(40) {
+            at = at + t.pick(60)
+            match t.pick(3) {
+                0 => {
+                    let milli = 15000 + t.pick(10000).to_i64()
+                    z.handle(average(milli), at, PATIENCE)
+                    last = .Some((milli, at))
+                },
+                1 => z.handle(.Target(15000 + t.pick(10000).to_i64()), at, PATIENCE),
+                _ => {
+                    z.handle(.Tick, at, PATIENCE)
+                    if last is .Some(l) && at - l.1 >= PATIENCE && z.climate.vent() is .Open { ok = false }
+                },
+            }
+            if z.climate.vent() is .Open {
+                if last is .Some(l) { if l.0 <= z.target - gluggi.SLACK { ok = false } } else { ok = false }
+            }
+        }
+        ok
+    }
+}

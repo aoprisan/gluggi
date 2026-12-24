@@ -1,0 +1,127 @@
+/// The whole plant without a network: real threads, and a script in place of the edge.
+namespace gluggi.tests
+
+const MS: u64 = 1000000
+
+/// Everything the plant says until it says `last`, or for ten seconds.
+fn until(p: gluggi.Plant, topic: str, payload: str) -> Vec<gluggi.Outgoing> needs { std.sys.Clock } {
+    let seen: Vec<gluggi.Outgoing> = []
+    let end = gluggi.now() + 10000 * MS
+    while gluggi.now() < end {
+        match move p.take() {
+            .Message(m) => {
+                let found = m.topic == topic && m.payload == payload
+                seen.push(move m)
+                if found { return seen }
+            },
+            .Nothing => std.sys.Clock.sleep(std.time.nanos(MS)),
+            .End => { return seen },
+        }
+    }
+    assert false
+    seen
+}
+
+fn has(seen: Vec<gluggi.Outgoing>, topic: str, payload: str) -> bool {
+    (seen.find_index { m => m.topic == topic && m.payload == payload }).is_some()
+}
+
+test "readings go in, and vents come out" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let settings = gluggi.Settings { names: ["north", "south"], target: 20000, window: 50 * MS, patience: 60000 * MS }
+        let (ok, exits) = gluggi.with_plant(settings) { p =>
+            let start = until(p, "greenhouse/south/vent", "closed")
+            let warm = p.offer(.Reading { zone: 0, milli: 25000 }) && p.offer(.Reading { zone: 1, milli: 10000 })
+            let after = until(p, "greenhouse/north/vent", "open")
+            start.len() > 0 && warm && !has(after, "greenhouse/south/vent", "open")
+        }
+        assert ok
+        assert exits.len() == 2
+    }
+}
+
+/// The last thing said about `topic`.
+fn last(seen: Vec<gluggi.Outgoing>, topic: str) -> str {
+    let out = ""
+    for m in seen { if m.topic == topic { out = m.payload.clone() } }
+    out
+}
+
+fn many(n: u64) -> gluggi.Settings {
+    gluggi.Settings { names: ["z$i" for i in 0..n], target: 20000, window: 20 * MS, patience: 60000 * MS }
+}
+
+test "finishing brings out the averages of the window that was open" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        // The window would last for an hour.
+        let settings = gluggi.Settings { names: ["north"], target: 20000, window: 3600000 * MS, patience: 7200000 * MS }
+        let (ok, exits) = gluggi.with_plant(settings) { p =>
+            let sent = p.offer(.Reading { zone: 0, milli: 25000 }) && p.offer(.Reading { zone: 0, milli: 26000 })
+            p.finish()
+            let seen = until(p, "", "")
+            sent && last(seen, "greenhouse/north/vent") == "open" && last(seen, "greenhouse/north/state").contains("25.5")
+        }
+        assert ok
+        assert exits == [leikari.Exit.Closed { restarts: 0 }]
+    }
+}
+
+test "a reset forgets the reading and the target" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let settings = gluggi.Settings { names: ["north"], target: 20000, window: 20 * MS, patience: 500 * MS }
+        let (ok, exits) = gluggi.with_plant(settings) { p =>
+            let sent = p.offer(.Target { zone: 0, milli: 10000 }) && p.offer(.Reading { zone: 0, milli: 15000 })
+            let _ = until(p, "greenhouse/north/vent", "open")
+            let reset = p.offer(.Reset(0))
+            let seen = until(p, "greenhouse/north/vent", "closed")
+            sent && reset && last(seen, "greenhouse/north/state").contains("\"waiting\",\"temperature\":null,\"target\":20,")
+        }
+        assert ok
+        assert exits == [leikari.Exit.Closed { restarts: 1 }]
+    }
+}
+
+test "a flood through full channels loses no target and does not stand still" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        let zones: u64 = 8
+        let (ok, exits) = gluggi.with_plant(many(zones)) { p =>
+            let seen: Vec<gluggi.Outgoing> = []
+            let waits: u64 = 0
+            for i in 0..20000 {
+                let zone = i % zones
+                let m: gluggi.Inbound = if i % 3 == 0 { .Reading { zone, milli: 20000 + (i % 7).to_i64() * 100 } } else { .Target { zone, milli: (i % 50000).to_i64() } }
+                while !p.offer(m) {
+                    waits = waits + 1
+                    if p.take() is .Message(out) { seen.push(out.clone()) } else { std.sys.Clock.sleep(std.time.nanos(MS / 10)) }
+                }
+            }
+            p.finish()
+            for out in until(p, "", "") { seen.push(out.clone()) }
+            let right = waits > 0
+            // Of the last eight messages for each zone some were targets: the newest has to be the one that counts.
+            for zone in 0..zones {
+                let newest: u64 = 0
+                for i in 19000..20000 { if i % zones == zone && i % 3 != 0 { newest = i } }
+                if !last(seen, "greenhouse/z$zone/state").contains("\"target\":${gluggi.show_milli(newest.to_i64())},") { right = false }
+            }
+            right
+        }
+        assert ok
+        assert exits.len() == zones
+    }
+}
+
+test "leaving in the middle of it ends every thread" {
+    provide { std.tasks.PoolTasks, std.sys.Clock.Live } {
+        for _ in 0..20 {
+            // Nobody empties the wire, so everything is full or on its way there.
+            let (offered, exits) = gluggi.with_plant(many(4)) { p =>
+                let n: u64 = 0
+                for i in 0..2000 { if p.offer(.Target { zone: i % 4, milli: i.to_i64() }) { n = n + 1 } }
+                n
+            }
+            assert offered > 0
+            assert exits.len() == 4
+        }
+    }
+}

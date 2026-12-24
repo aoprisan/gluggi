@@ -1,0 +1,65 @@
+/// gluggi ADDRESS ZONE...
+///
+/// Opens and closes the vents of a greenhouse over MQTT until SIGINT or SIGTERM. The settings are in the
+/// environment: `MQTT_USER`, `MQTT_PASSWORD`, `TARGET` (degrees), `WINDOW_MS` and `PATIENCE_MS`.
+namespace gluggi
+
+/// A thread for each zone, so not too many.
+priv const MOST_ZONES: u64 = 50
+
+/// `.None` if one of them makes no sense.
+priv fn settings(names: Vec<str>) -> Option<Settings> needs { std.sys.Env } {
+    let s = Settings { names: names.clone() }
+    if names.is_empty() || names.len() > MOST_ZONES { return .None }
+    for i in 0..names.len() {
+        if !is_zone_name(names[i]) || names.find_index({ n => n == names[i] }) != .Some(i) { return .None }
+    }
+    if std.sys.Env.var("TARGET") is .Some(text) {
+        s.target = parse_milli(std.bytes.of_str(text))?
+        if s.target < COLDEST || s.target > HOTTEST { return .None }
+    }
+    if std.sys.Env.var("WINDOW_MS") is .Some(text) { s.window = millis(text)? }
+    if std.sys.Env.var("PATIENCE_MS") is .Some(text) { s.patience = millis(text)? }
+    if s.patience <= s.window { return .None }
+    .Some(s)
+}
+
+/// From one millisecond up to a day, in nanoseconds.
+priv fn millis(text: str) -> Option<u64> {
+    let n: u64 = try { std.num.parse_u64(text)? } catch { _ => 0 }
+    if n == 0 || n > 86400000 { .None } else { .Some(n * MS) }
+}
+
+priv fn control(at: std.sys.SocketAddr, s: Settings) -> u8
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, skeyti.Store }
+    fails { skeyti.EncodeError, skeyti.RestoreError, std.sys.IoError }
+{
+    // Before any thread starts, so that all of them leave these signals to us.
+    let signals = std.sys.Signals.open([.Int, .Term])?
+    defer std.sys.SignalWatcher.close(move signals) ?? ()
+    let password: Option<Vec<u8>> = if std.sys.Env.var("MQTT_PASSWORD") is .Some(p) { .Some(std.bytes.of_str(p)) } else { .None }
+    let backoff = skeyti.Backoff { first: SECOND / 5, max: 10 * SECOND }
+    let c = skeyti.Client.new(at, skeyti.ClientOptions { session: session(std.sys.Env.var("MQTT_USER"), move password), backoff })?
+    let (status, exits) = with_plant(s) { p => run_edge(p, s.names, mut c, signals) }
+    let _ = c.close()
+    for i in 0..exits.len() { complain("${s.names[i]}: ${exits[i]}") }
+    status
+}
+
+pub fn main() -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Signals, skeyti.Store } {
+    let a = std.os.args()
+    if a.len() >= 2 {
+        let at: Option<std.sys.SocketAddr> = try { .Some(std.sys.SocketAddr.parse(a[0])?) } catch { _ => .None }
+        let names: Vec<str> = [a[i].clone() for i in 1..a.len()]
+        if at is .Some(to) && settings(names) is .Some(s) {
+            return provide { std.tasks.PoolTasks } {
+                try { control(to, s)? } catch {
+                    std.sys.IoError { kind, .. } => { complain(kind.message()); 1 },
+                    _ => { complain("these options cannot be sent"); 1 },
+                }
+            }
+        }
+    }
+    complain("usage: gluggi ADDRESS ZONE...   (ADDRESS like 127.0.0.1:1883, up to $MOST_ZONES different names of letters, digits, - and _; PATIENCE_MS has to be more than WINDOW_MS)")
+    2
+}

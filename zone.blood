@@ -1,0 +1,82 @@
+/// The state of one zone, and the rules that change it. An actor owns each `Zone` (plant.blood), but
+/// nothing here knows about threads, mailboxes or clocks: the time is an argument.
+namespace gluggi
+
+/// How far from the target the average has to be before the vent moves. In between it stays where it is,
+/// so that it does not flap.
+pub const SLACK: i64 = 500
+
+@derive(Copy, Eq, Hash, Show)
+pub enum Vent { Closed, Open }
+
+pub fn Vent.word(v: Vent) -> str { if v is .Open { "open" } else { "closed" } }
+
+/// What a zone knows about its air. Only a zone that knows the temperature can have its vent open.
+@derive(Copy, Eq, Hash, Show)
+pub enum Climate {
+    /// No reading yet.
+    Waiting,
+    /// The last average, and the vent that follows from it.
+    Known { milli: i64, vent: Vent },
+    /// The sensor has gone silent.
+    Blind,
+}
+
+pub fn Climate.vent(c: Climate) -> Vent { if c is .Known { vent, .. } { vent } else { .Closed } }
+
+/// What an actor is told.
+@derive(Copy, Eq, Show)
+pub enum ZoneMsg {
+    /// The average of one window, from the inbound stream.
+    Average { zone: u64, milli: i64 },
+    Target { milli: i64 },
+    /// Time has passed.
+    Tick,
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub struct Zone {
+    pub climate: Climate,
+    pub target: i64,
+    /// When the last average came.
+    pub heard: u64,
+}
+
+pub fn Zone.new(target: i64) -> Zone { Zone { climate: .Waiting, target, heard: 0 } }
+
+/// Takes one message at time `now`. A sensor that says nothing for `patience` makes the zone blind,
+/// and a blind zone closes its vent.
+pub fn Zone.handle(mut z: Zone, m: ZoneMsg, now: u64, patience: u64) {
+    match m {
+        .Average { milli, .. } => {
+            z.heard = now
+            z.climate = .Known { milli, vent: decide(milli, z.target, z.climate.vent()) }
+        },
+        .Target(milli) => {
+            z.target = milli
+            if z.climate is .Known { milli: air, vent } { z.climate = .Known { milli: air, vent: decide(air, milli, vent) } }
+        },
+        .Tick => if z.climate is .Known { .. } && now > z.heard && now - z.heard >= patience { z.climate = .Blind },
+    }
+}
+
+priv fn decide(milli: i64, target: i64, before: Vent) -> Vent {
+    if milli >= target + SLACK { .Open } else if milli <= target - SLACK { .Closed } else { before }
+}
+
+/// Something the world should know about a zone.
+@derive(Copy, Eq, Show)
+pub enum Body {
+    State { climate: Climate, target: i64 },
+    /// Where the vent should be.
+    Vent { vent: Vent },
+}
+
+@derive(Copy, Eq, Show)
+pub struct Report { pub zone: u64, pub body: Body }
+
+/// Everything there is to say about `z`. The actor says it after every message, and the outbound stream
+/// drops what has not changed.
+pub fn Zone.reports(z: Zone, zone: u64) -> [Report; 2] {
+    [Report { zone, body: .State { climate: z.climate, target: z.target } }, Report { zone, body: .Vent(z.climate.vent()) }]
+}

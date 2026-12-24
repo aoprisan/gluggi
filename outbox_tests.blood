@@ -1,0 +1,132 @@
+/// The outbox, over every interleaving with a network that is cut and a server that forgets.
+namespace gluggi.tests
+
+fn say(payload: str) -> gluggi.Outgoing { gluggi.Outgoing { topic: "t", payload: payload.clone() } }
+
+test "a newer message takes the place of the older one, topic by topic" {
+    let o = gluggi.Outbox.new()
+    assert o.is_settled()
+    o.put(say("1"))
+    o.put(say("2"))
+    o.put(gluggi.Outgoing { topic: "u", payload: "3" })
+    assert o.next() == .Some(0)
+    assert o.message(0).payload == "2"
+    o.sent(0, 7)
+    assert o.next() == .Some(1)
+    o.sent(1, 8)
+    assert o.next().is_none() && !o.is_settled()
+    o.ended(7, true)
+    o.ended(8, true)
+    assert o.is_settled()
+}
+
+test "nothing overtakes a message that is on its way" {
+    let o = gluggi.Outbox.new()
+    o.put(say("1"))
+    o.sent(0, 1)
+    o.put(say("2"))
+    assert o.next().is_none()
+    // Nobody knows whether the server got 1. It gets 2 now, and 1 never again.
+    o.ended(1, false)
+    assert o.next() == .Some(0)
+    assert o.message(0).payload == "2"
+}
+
+/// One topic, with messages numbered from 1.
+@derive(Eq, Hash)
+struct Net {
+    outbox: gluggi.Outbox,
+    newest: u64,
+    tickets: u64,
+    /// The publish that is on its way: its ticket and its number.
+    flight: Option<(u64, u64)>,
+    /// What the server retains. 0 for nothing.
+    server: u64,
+    went_back: bool,
+    cuts: u64,
+}
+
+@derive(Copy, Eq, Hash, Show)
+enum Act {
+    Put,
+    Send,
+    /// It arrives, and so does the acknowledgement.
+    Arrive,
+    /// It arrives, and the connection is cut before the acknowledgement.
+    ArriveAndCut,
+    Cut,
+    ServerRestarts,
+}
+
+struct Post { forgetful: bool }
+
+fn land(mut s: Net) -> u64 {
+    let .Some(f) = s.flight else { return 0 }
+    if f.1 < s.server { s.went_back = true }
+    s.server = f.1
+    s.flight = .None
+    f.0
+}
+
+fn post_step(m: Post, before: Net, a: Act) -> Option<Net> {
+    let s = before.clone()
+    if (a is .Arrive || a is .ArriveAndCut) && s.flight.is_none() { return .None }
+    if a is .ArriveAndCut || a is .Cut || a is .ServerRestarts {
+        if s.cuts == 3 { return .None }
+        s.cuts = s.cuts + 1
+    }
+    match a {
+        .Put => {
+            if s.newest == 4 { return .None }
+            s.newest = s.newest + 1
+            s.outbox.put(say("${s.newest}"))
+        },
+        .Send => {
+            let .Some(slot) = s.outbox.next() else { return .None }
+            s.tickets = s.tickets + 1
+            let n: u64 = try { std.num.parse_u64(s.outbox.message(slot).payload)? } catch { _ => 0 }
+            s.flight = .Some((s.tickets, n))
+            s.outbox.sent(slot, s.tickets)
+        },
+        .Arrive => { let ticket = land(mut s); s.outbox.ended(ticket, true) },
+        .ArriveAndCut => {
+            let ticket = land(mut s)
+            s.outbox.ended(ticket, m.forgetful)
+            if !m.forgetful { s.outbox.repeat_all() }
+        },
+        .Cut | .ServerRestarts => {
+            if a is .ServerRestarts { s.server = 0 }
+            if s.flight is .Some(f) { s.outbox.ended(f.0, m.forgetful) }
+            s.flight = .None
+            if !m.forgetful { s.outbox.repeat_all() }
+        },
+    }
+    .Some(s)
+}
+
+impl verify.Model<Net, Act> for Post {
+    fn init(_m: Self, mut out: Vec<Net>) {
+        out.push(Net { outbox: gluggi.Outbox.new(), newest: 0, tickets: 0, flight: .None, server: 0, went_back: false, cuts: 0 })
+    }
+    fn actions(m: Self, s: Net, mut out: Vec<Act>) {
+        let every: Vec<Act> = [.Put, .Send, .Arrive, .ArriveAndCut, .Cut, .ServerRestarts]
+        for a in every { if post_step(m, s, a).is_some() { out.push(a) } }
+    }
+    fn step(m: Self, s: Net, a: Act) -> Option<Net> { post_step(m, s, a) }
+    fn check(_m: Self, s: Net, mut broken: Vec<verify.FailureId>) {
+        if s.went_back { broken.push(verify.FailureId.invariant("order", .Custom("an old state replaced a newer one"))) }
+        if s.outbox.is_settled() && s.server != s.newest { broken.push(verify.FailureId.invariant("newest", .Custom("settled, but the server has something else"))) }
+    }
+}
+
+impl verify.Named<Act> for Post { fn action_name(_m: Self, a: Act) -> str { "$a" } }
+
+fn proof(forgetful: bool) -> verify.Proof<Act> {
+    verify.spec<Post, Net, Act>(Post { forgetful }).try_explore(.{ name: "outbox", max_states: .Some(200_000) }).verdict
+}
+
+test "once settled the server has the newest state, and it never goes back to an old one" { proof(false).assert_proved() }
+
+test "the model catches an outbox that takes an unknown outcome for an acknowledgement" {
+    verify.breaks("forgetful", proof(true), op: .Some("newest")).assert_caught()
+}
