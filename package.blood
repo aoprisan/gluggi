@@ -5,9 +5,11 @@ Package {
     entry: "gluggi.main"
     caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler, .Fs]
     deps: [
-        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "e54f383191a0d08675b2b09abc3cf99b56e92382" }, caps: [.Net, .Clock, .Fs, .Random] }
+        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "b0fcd74ff6a4e4b5e1c076ed6a75e0a72856edf7" }, caps: [.Net, .Clock, .Fs, .Random] }
         Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "3b77b6d6f4b448d8a571ff42d57aca1aa2d61d5a" } }
         Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "3571e7224946e6d9321509c46072db44e1b311b3" }, caps: [.Clock, .Random, .Scheduler] }
     ]
+    // For the machine's certificates. We use no TLS, but Blood wants it granted all the same.
+    grants: [Grant { via: ["skeyti", "tls"], caps: [.Fs] }]
     test_deps: [Dep { name: "verify", source: .Blood }]
 }

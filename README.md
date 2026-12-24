@@ -67,16 +67,19 @@ mosquitto_pub -t greenhouse/north/reset -m ''
 ```
 
 Settings come from the environment: `TARGET` (22), `WINDOW_MS` (5000), `PATIENCE_MS` (30000), `MQTT_USER` and `MQTT_PASSWORD`.
+The server can be an address or a name, such as `broker.example:1883`. A name is looked up again before every attempt to connect.
+
 SIGINT or SIGTERM lets the streams and actors finish, waits up to five seconds for the server to have the last states, and says goodbye.
 
 ## Limits
 
-- **No TLS.** Everything travels in the clear, the password included. Whoever may publish to the server can move the vents.
+- **No TLS.** Everything travels in the clear, the password included. skeyti has TLS as an experiment, and this program does not use it. Whoever may publish to the server can move the vents.
 - **The program holds no state on disk.** After a restart it knows the retained targets and nothing else, until readings come.
 - **Only the newest state of a topic is sure to arrive.** While the network is slow or away, older ones are skipped.
 - **When it stops, the vents stay as they are.** Whatever moves them should watch `greenhouse/controller`.
 - **No zone's actor ever crashes here.** Bad input stops at the edge, so supervision only shows in `reset`, which gives
   an actor fresh state. leikari's `examples/device.blood` has crashes.
+- Everything at the edge stands still while the system looks up a name. With a name server that does not answer, that can be seconds, also when stopping.
 - A state can wait 20 ms at the edge before it is sent.
 - One thread for each zone, and so at most 50 zones.
 

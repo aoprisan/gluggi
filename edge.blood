@@ -60,9 +60,9 @@ priv fn publish_due(mut c: skeyti.Client, mut outbox: Outbox) {
     }
 }
 
-/// Runs until a signal asks to stop, or the server refuses us for good. Answers the exit status.
+/// Runs until a signal asks to stop, or the client gives up on the server. Answers the exit status.
 pub fn run_edge(p: Plant, names: Vec<str>, mut c: skeyti.Client, signals: std.sys.SignalWatcher) -> u8
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Stdio, std.sys.Signals, skeyti.Store }
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Stdio, std.sys.Signals, skeyti.Store }
 {
     let outbox = Outbox.new()
     outbox.put(Outgoing { topic: STATUS, payload: "online" })
@@ -97,7 +97,7 @@ pub fn run_edge(p: Plant, names: Vec<str>, mut c: skeyti.Client, signals: std.sy
             p.finish()
             deadline = .Some(now() + LAST_WORDS)
         }
-        if c.is_stopped() { complain("the server refused us for good"); return 1 }
+        if c.is_stopped() { complain("gave up on the server"); return 1 }
 
         match move c.next(TURN) {
             .Some(.Connected(_)) => {

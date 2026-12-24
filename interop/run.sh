@@ -78,12 +78,13 @@ code=0; wait "$app" || code=$?
 [ "$(kept greenhouse/controller)" = offline ] || fail "no goodbye"
 app=""
 
-"$work/gluggi" "127.0.0.1:$port" north 2>> "$work/log" &
+# By name this time.
+"$work/gluggi" "localhost:$port" north 2>> "$work/log" &
 app=$!
 until_in "$work/seen" "greenhouse/controller online"
 until_kept greenhouse/controller online
 kill -KILL "$app"; wait "$app" 2>/dev/null || :
 until_kept greenhouse/controller offline
 app=""
-echo "interop: offline after a clean stop, and after a kill"
+echo "interop: offline after a clean stop, and after a kill; and a server found by name"
 echo "interop: ok"

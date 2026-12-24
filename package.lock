@@ -19,9 +19,20 @@ Lock {
       name: "skeyti"
       url: "https://github.com/aoprisan/skeyti.git"
       version: "0.1.0"
-      commit: "e54f383191a0d08675b2b09abc3cf99b56e92382"
-      hash: "blake3:ad1c6a6ddd1281fed3cd04e45d8cacb228d8388be9fd183ad7984489d05cb39d"
+      commit: "b0fcd74ff6a4e4b5e1c076ed6a75e0a72856edf7"
+      hash: "blake3:6ffb15ab888975b633185b7522d9cd252d3bbfcb43c76517abeec991a545a6bb"
+      deps: ["tls"]
       caps: [.Clock, .Fs, .Net, .Random]
+    }
+    LockedDep {
+      name: "tls"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.22"
+      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
+      hash: "blake3:db457f8da8459849adaf68b9cf0b01a1ccba421094795c0dd6b8e22b614e0be9"
+      path: "pkg/tls"
+      caps: [.Fs]
     }
     LockedDep {
       name: "verify"

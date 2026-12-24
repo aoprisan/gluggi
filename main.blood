@@ -30,8 +30,8 @@ priv fn millis(text: str) -> Option<u64> {
     if n == 0 || n > 86400000 { .None } else { .Some(n * MS) }
 }
 
-priv fn control(at: std.sys.SocketAddr, s: Settings) -> u8
-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, skeyti.Store }
+priv fn control(move at: skeyti.Place, s: Settings) -> u8
+    needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Signals, std.tasks.Tasks, skeyti.Store }
     fails { skeyti.EncodeError, skeyti.RestoreError, std.sys.IoError }
 {
     // Before any thread starts, so that all of them leave these signals to us.
@@ -39,27 +39,27 @@ priv fn control(at: std.sys.SocketAddr, s: Settings) -> u8
     defer std.sys.SignalWatcher.close(move signals) ?? ()
     let password: Option<Vec<u8>> = if std.sys.Env.var("MQTT_PASSWORD") is .Some(p) { .Some(std.bytes.of_str(p)) } else { .None }
     let backoff = skeyti.Backoff { first: SECOND / 5, max: 10 * SECOND }
-    let c = skeyti.Client.new(at, skeyti.ClientOptions { session: session(std.sys.Env.var("MQTT_USER"), move password), backoff })?
+    let c = skeyti.Client.new(move at, skeyti.ClientOptions { session: session(std.sys.Env.var("MQTT_USER"), move password), backoff })?
     let (status, exits) = with_plant(s) { p => run_edge(p, s.names, mut c, signals) }
     let _ = c.close()
     for i in 0..exits.len() { complain("${s.names[i]}: ${exits[i]}") }
     status
 }
 
-pub fn main() -> u8 needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Signals, skeyti.Store } {
+pub fn main() -> u8 needs { std.sys.Net, std.sys.Dns, std.sys.Poll, std.sys.Clock, std.sys.Env, std.sys.Stdio, std.sys.Signals, skeyti.Store } {
     let a = std.os.args()
     if a.len() >= 2 {
-        let at: Option<std.sys.SocketAddr> = try { .Some(std.sys.SocketAddr.parse(a[0])?) } catch { _ => .None }
+        let at: Option<skeyti.Place> = try { .Some(skeyti.Place.parse(a[0])?) } catch { _ => .None }
         let names: Vec<str> = [a[i].clone() for i in 1..a.len()]
-        if at is .Some(to) && settings(names) is .Some(s) {
+        if move at is .Some(to) && settings(names) is .Some(s) {
             return provide { std.tasks.PoolTasks } {
-                try { control(to, s)? } catch {
+                try { control(move to, s)? } catch {
                     std.sys.IoError { kind, .. } => { complain(kind.message()); 1 },
                     _ => { complain("these options cannot be sent"); 1 },
                 }
             }
         }
     }
-    complain("usage: gluggi ADDRESS ZONE...   (ADDRESS like 127.0.0.1:1883, up to $MOST_ZONES different names of letters, digits, - and _; PATIENCE_MS has to be more than WINDOW_MS)")
+    complain("usage: gluggi ADDRESS ZONE...   (ADDRESS like 127.0.0.1:1883 or broker.example:1883, up to $MOST_ZONES different names of letters, digits, - and _; PATIENCE_MS has to be more than WINDOW_MS)")
     2
 }
