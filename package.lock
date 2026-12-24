@@ -4,8 +4,8 @@ Lock {
       name: "kvisl"
       url: "https://github.com/aoprisan/kvisl.git"
       version: "0.1.0"
-      commit: "3b77b6d6f4b448d8a571ff42d57aca1aa2d61d5a"
-      hash: "blake3:cb6567f354f6d99cfb82876c052196bbbc1cdf25e0b41417be09b43cd0de237a"
+      commit: "b098db351e5e6fc9a4a182aaf9da00e8b10f1c5f"
+      hash: "blake3:991f9e0b62f2879da0702d99932faaa7b63de18e5ac896b43aefd36baa22d4cd"
     }
     LockedDep {
       name: "leikari"
