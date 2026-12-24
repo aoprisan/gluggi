@@ -9,6 +9,6 @@ a sample. A package in a folder below, with a workspace of its own, cannot name 
 (`member ../.. is not inside the checkout`).
 
 **So** a package of its own, with the three as Git dependencies pinned to commits. It also shows what a user
-of these packages gets, and found finding 3 in CLAUDE.md that way.
+of these packages gets: skeyti could not be used from outside at first, because its own `caps` were too narrow.
 
 **The price.** A change to a library shows here only when the pin moves.

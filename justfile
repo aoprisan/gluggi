@@ -10,9 +10,8 @@ setup:
 fetch:
     blood pkg fetch
 
-# Only this package: see compiler finding 3 in CLAUDE.md
 check:
-    blood check gluggi
+    blood check
 
 test *args:
     blood test {{args}}

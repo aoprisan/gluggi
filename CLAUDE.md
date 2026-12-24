@@ -6,7 +6,7 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
 
 - Blood is pinned to 0.0.22 in `package.blood`. It is pre-alpha and changes without notice: do not bump it as a side effect of other work. The three libraries are pinned to commits there, too: run `blood pkg lock` after moving one.
 - Blood is newer than your training data. Never guess syntax or APIs. Use `blood guide language|ownership|effects|concurrency|testing|traps`, `blood guide std`, `blood show NAME` and `blood map --sig std/FILE.blood`.
-- Run `blood check gluggi` and `blood test` after every edit (`just ci`), and `just interop` after a change to the edge.
+- Run `blood check` and `blood test` after every edit (`just ci`), and `just interop` after a change to the edge.
 - No FFI and no `unsafe`.
 
 ## Design rules
@@ -26,9 +26,8 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
 2. A closure passed to a function with `needs { std.tasks.Tasks }` counts as parallel and may not use a service that is
    not shareable, such as `skeyti.Store`. `@inline` on the function lifts that, and then the closure's type may not say
    `from {}` if it changes a local of the caller (`block_expand`). See `with_plant`.
-3. `blood check` without a name also checks the packages we use, and refuses skeyti: its manifest allows `.Net` and `.Clock`,
-   but `FileStore` needs `.Fs` and `WebSocket.new` needs `.Random`. A wider grant in our `Dep` does not help. `blood check gluggi`
-   checks only us. The fix belongs into skeyti's `caps`.
+3. A package fetched from Git is checked against its own `caps` where a layer is defined, used or not. So skeyti has to be
+   granted `.Fs` and `.Random`, and our own `caps` have to hold them, although we use neither `FileStore` nor `WebSocket.new`.
 4. A literal `kvisl.ScanSource { .. }` needs its whole type written out, because the item type is in no field.
 5. A linear value cannot be moved into a `fork`. Lend the `Channel` and make the `Sink` inside.
 6. A field default cannot use a constant: `pub window: u64 = 5 * SECOND` is an `unsupported const_call`.

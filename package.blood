@@ -3,9 +3,9 @@ Package {
     version: "0.1.0"
     toolchain: "0.0.22"
     entry: "gluggi.main"
-    caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler]
+    caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler, .Fs]
     deps: [
-        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "027f1f69d7a55749b6d31c0eb13fc488a17d12b2" }, caps: [.Net, .Clock] }
+        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "e54f383191a0d08675b2b09abc3cf99b56e92382" }, caps: [.Net, .Clock, .Fs, .Random] }
         Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "3b77b6d6f4b448d8a571ff42d57aca1aa2d61d5a" } }
         Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "3571e7224946e6d9321509c46072db44e1b311b3" }, caps: [.Clock, .Random, .Scheduler] }
     ]
