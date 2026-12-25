@@ -61,7 +61,7 @@ without an average for `PATIENCE_MS` is blind and closes its vent.
 ## Try it
 
 ```sh
-just setup                        # install Blood 0.0.22
+just setup                        # install Blood 0.0.23
 blood pkg fetch
 blood build gluggi.main -o gluggi
 mosquitto -p 1883 &

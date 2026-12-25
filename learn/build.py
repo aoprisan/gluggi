@@ -68,7 +68,7 @@ def refused(name):
     source = (HERE / "refused" / f"{name}.blood").read_text()
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d)
-        (d / "package.blood").write_text('Package { name: "refused", toolchain: "0.0.22" }\n')
+        (d / "package.blood").write_text('Package { name: "refused", toolchain: "0.0.23" }\n')
         (d / "refused.blood").write_text(source)
         status, output = blood(d, "check")
     m = re.search(rf"rejected {name}: (.*?) \(refused[.:]", output)

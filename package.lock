@@ -4,15 +4,15 @@ Lock {
       name: "kvisl"
       url: "https://github.com/aoprisan/kvisl.git"
       version: "0.1.0"
-      commit: "b098db351e5e6fc9a4a182aaf9da00e8b10f1c5f"
-      hash: "blake3:991f9e0b62f2879da0702d99932faaa7b63de18e5ac896b43aefd36baa22d4cd"
+      commit: "6621cf2f7064d31c8d004dfcb64376de37f12366"
+      hash: "blake3:7f67edf8a52b63ffef752b2681bb9529edfa95796078e6c71da2c8f6cab4fdc3"
     }
     LockedDep {
       name: "leikari"
       url: "https://github.com/aoprisan/leikari.git"
       version: "0.1.0"
-      commit: "c3eea394794bde0213e8d6557ef75a287a861d69"
-      hash: "blake3:3bd6a205537091b48704103b247c23dcc57f655e997fce2f07e17b5ba5e30f71"
+      commit: "ae0521cfd78e6537a111a842cf2f91c28a872781"
+      hash: "blake3:bfb034ee3c7d43c1247545275d880f4eb09723ca06cdded76156c1fbe1619873"
       caps: [.Clock, .Random, .Scheduler]
     }
     LockedDep {
@@ -28,9 +28,9 @@ Lock {
       name: "tls"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.22"
-      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
-      hash: "blake3:db457f8da8459849adaf68b9cf0b01a1ccba421094795c0dd6b8e22b614e0be9"
+      ref: "refs/tags/v0.0.23"
+      commit: "f3fc22cb0beab5bef698feaf274a7d472deb61af"
+      hash: "blake3:0fc3519b29a4a027a03da5eaa22d50248e6969b880cc2a98cc9ad513e634369e"
       path: "pkg/tls"
       caps: [.Fs]
     }
@@ -38,9 +38,9 @@ Lock {
       name: "verify"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.22"
-      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
-      hash: "blake3:dc40d281d9ab28f910596b38fd177a0c8042bfa2a74fbcf88ef51d1455dc1e67"
+      ref: "refs/tags/v0.0.23"
+      commit: "f3fc22cb0beab5bef698feaf274a7d472deb61af"
+      hash: "blake3:7f1213f55720b3b0205d1ee4b18657644a33faf885cdbeb1ea8a20c04e422ead"
       path: "pkg/verify"
       test_only: true
     }
