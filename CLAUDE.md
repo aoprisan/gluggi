@@ -20,7 +20,9 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
 - `learn/` is the learning site. Blood code on it comes from files that `learn/build.py` compiles (ADR 0005): run `just learn` after a change there or to `zone.blood`.
 - Commit messages say what changed and why. Never claim a test ran if it did not.
 
-## Compiler findings (0.0.22)
+## Compiler findings (0.0.23)
+
+Retry these when Blood is moved. All were confirmed on 0.0.23, by building and not only by `blood check`.
 
 1. One type cannot implement one generic trait twice: `impl Route<A> for X` and `impl Route<B> for X` are an
    `overlapping_impl`. Hence `ByZone` and `ToZone`.
@@ -29,6 +31,8 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
    `from {}` if it changes a local of the caller (`block_expand`). See `with_plant`.
 3. A package fetched from Git is checked against its own `caps` where a layer is defined, used or not. So skeyti has to be
    granted `.Fs` and `.Random`, and our own `caps` have to hold them, although we use neither `FileStore` nor `WebSocket.new`.
-4. A literal `kvisl.ScanSource { .. }` needs its whole type written out, because the item type is in no field.
+4. A literal `kvisl.ScanSource { .. }` needs its whole type written out, because the item type is in no field. Since 0.0.23
+   we do not need the literal: `kvisl.scan(move source, step)` also takes a source that borrows a channel and owns memory.
+   Give each step of such a chain a `let` of its own, because nested calls are refused.
 5. A linear value cannot be moved into a `fork`. Lend the `Channel` and make the `Sink` inside.
 6. A field default cannot use a constant: `pub window: u64 = 5 * SECOND` is an `unsupported const_call`.

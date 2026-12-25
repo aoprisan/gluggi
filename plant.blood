@@ -67,7 +67,7 @@ fn run_inbound(readings: std.sync.Channel<kvisl.Stamped<Sample>>, window: u64, m
     let sinks = Vec.new_linear<std.sync.Sink<ZoneMsg>>()
     for i in 0..zones { sinks.push_linear(mailboxes.view_linear()[i].sink()) }
     let averages = kvisl.tumbling_fold_by_live(kvisl.from_channel_live(readings, LOOK_UP, WallClock {}), window, zones, ByZone {}, Mean {})
-    let mail: kvisl.ScanSource<kvisl.Keyed<i64>, ToMail, kvisl.TumblingFoldByLiveSource<Sample, i64, Mean, ByZone, kvisl.ChannelLiveSource<Sample, WallClock>>> = kvisl.ScanSource { op: kvisl.Scan.new(ToMail {}), source: move averages }
+    let mail = kvisl.scan(move averages, ToMail {})
     let _ = kvisl.send_by(mut mail, move sinks, ToZone {})
 }
 
@@ -87,7 +87,7 @@ impl kvisl.Step<kvisl.Stamped<Report>, Outgoing> for Encode {
 /// Ends when `reports` is closed and empty, or the edge has closed `wire`.
 fn run_outbound(reports: std.sync.Channel<kvisl.Stamped<Report>>, names: Vec<str>, wire: std.sync.Channel<Outgoing>) {
     let changes = kvisl.changes_by(kvisl.from_channel(reports), names.len() * 2, ByTopic {})
-    let messages: kvisl.ScanSource<kvisl.Stamped<Report>, Encode, kvisl.ChangesBySource<Report, ByTopic, kvisl.ChannelSource<kvisl.Stamped<Report>>>> = kvisl.ScanSource { op: kvisl.Scan.new(Encode { names: names.clone() }), source: move changes }
+    let messages = kvisl.scan(move changes, Encode { names: names.clone() })
     let _ = kvisl.send_all(mut messages, wire.sink())
 }
 
