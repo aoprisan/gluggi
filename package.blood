@@ -5,7 +5,7 @@ Package {
     entry: "gluggi.main"
     caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler, .Fs]
     deps: [
-        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "b0fcd74ff6a4e4b5e1c076ed6a75e0a72856edf7" }, caps: [.Net, .Clock, .Fs, .Random] }
+        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "dfbbd772fc745fff14254e895a265ac9583f6981" }, caps: [.Net, .Clock, .Fs, .Random] }
         Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "b098db351e5e6fc9a4a182aaf9da00e8b10f1c5f" } }
         Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "c3eea394794bde0213e8d6557ef75a287a861d69" }, caps: [.Clock, .Random, .Scheduler] }
     ]

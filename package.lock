@@ -19,8 +19,8 @@ Lock {
       name: "skeyti"
       url: "https://github.com/aoprisan/skeyti.git"
       version: "0.1.0"
-      commit: "b0fcd74ff6a4e4b5e1c076ed6a75e0a72856edf7"
-      hash: "blake3:6ffb15ab888975b633185b7522d9cd252d3bbfcb43c76517abeec991a545a6bb"
+      commit: "dfbbd772fc745fff14254e895a265ac9583f6981"
+      hash: "blake3:08d2f8ac595a3721562446ef7d57b5cb0e1d1d0241f5e43157e31e39fc343a08"
       deps: ["tls"]
       caps: [.Clock, .Fs, .Net, .Random]
     }
