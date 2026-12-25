@@ -1,0 +1,21 @@
+namespace exercises
+
+@derive(Copy, Eq, Show)
+pub enum BadPercent { NotANumber, TooBig { n: u64 } }
+
+/// Reads "0" to "100". `std.num.parse_u64` fails with `Malformed` or `std.Overflow`.
+pub fn percent(text: str) -> u64 fails { BadPercent } {
+    //@stub 0
+    let n = try { std.num.parse_u64(text)? } catch {
+        Malformed { .. } | std.Overflow { .. } => fail .NotANumber,
+    }
+    if n > 100 { fail .TooBig { n } }
+    n
+    //@end
+}
+
+test "three: a percentage" {
+    assert percent("42")? == 42
+    assert (try percent("many")) == .Err(.NotANumber)
+    assert (try percent("101")) == .Err(.TooBig { n: 101 })
+}

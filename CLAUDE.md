@@ -17,6 +17,7 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
 - Everything published is the whole state of its topic, retained (ADR 0003). An event needs another design.
 - Network bytes are hostile: `decode` gives a typed refusal. Never log payloads or passwords.
 - Record each design decision in `docs/adr/NNNN-title.md`, one page at most.
+- `learn/` is the learning site. Blood code on it comes from files that `learn/build.py` compiles (ADR 0005): run `just learn` after a change there or to `zone.blood`.
 - Commit messages say what changed and why. Never claim a test ran if it did not.
 
 ## Compiler findings (0.0.22)

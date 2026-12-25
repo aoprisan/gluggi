@@ -1,0 +1,9 @@
+namespace refused
+
+fn finish(move xs: Vec<u64>) -> u64 { xs.len() }
+
+test "moved away" {
+    let a: Vec<u64> = [1, 2, 3]
+    let n = finish(move a)
+    assert a.len() == n
+}

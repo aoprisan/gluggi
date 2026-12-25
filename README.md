@@ -15,6 +15,9 @@ It opens and closes the vents of a greenhouse, and is made of three packages:
 
 The name: Icelandic for "window".
 
+**New to Blood?** [`learn/`](learn) is a short course with animations and exercises, made for
+<https://aoprisan.github.io/gluggi/>.
+
 ## How it fits together
 
 ![A message comes from the MQTT server to the edge, goes through the inbound stream to its zone's actor, and what the actor says goes through the outbound stream and the outbox back to the server.](docs/architecture.svg)
@@ -92,6 +95,7 @@ SIGINT or SIGTERM lets the streams and actors finish, waits up to five seconds f
 ```sh
 just ci        # check and test
 just interop   # the whole program against a local Mosquitto, which is also restarted
+just learn     # check the lessons and write the learning site to learn/_site
 ```
 
 The tests cover the messages, the zone's rules, the outbox over every interleaving of a small bounded world with cuts and

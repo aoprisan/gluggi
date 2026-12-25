@@ -1,0 +1,8 @@
+namespace refused
+
+pub fn sum_to(n: u64) -> u64 {
+    loop (i: u64 = 0, acc: u64 = 0) {
+        if i > n { break acc }
+        continue(i + 1)
+    }
+}

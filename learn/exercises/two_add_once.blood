@@ -1,0 +1,17 @@
+namespace exercises
+
+/// Adds `name` unless it is already there. Says whether it was added.
+pub fn add_once(mut names: Vec<str>, move name: str) -> bool {
+    //@stub false
+    if names.contains(name) { return false }
+    names.push(move name)
+    true
+    //@end
+}
+
+test "two: add once" {
+    let names: Vec<str> = ["north"]
+    assert add_once(mut names, "south")
+    assert !add_once(mut names, "north")
+    assert names == ["north", "south"]
+}

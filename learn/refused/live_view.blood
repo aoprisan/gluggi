@@ -1,0 +1,8 @@
+namespace refused
+
+test "a view is watching" {
+    let names: Vec<str> = ["north", "south"]
+    let first = names[0]
+    names.push("east")
+    assert first == "north"
+}

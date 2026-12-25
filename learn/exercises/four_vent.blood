@@ -1,0 +1,19 @@
+namespace exercises
+
+@derive(Copy, Eq, Show)
+pub enum Vent { Closed, Open }
+
+/// Opens half a degree (500) above the target, closes half a degree below it, and otherwise leaves the
+/// vent as it was, so that it does not flap.
+pub fn decide(milli: i64, target: i64, before: Vent) -> Vent {
+    //@stub .Closed
+    if milli >= target + 500 { .Open } else if milli <= target - 500 { .Closed } else { before }
+    //@end
+}
+
+test "four: a vent that does not flap" {
+    assert decide(22500, 22000, .Closed) == .Open
+    assert decide(22200, 22000, .Open) == .Open
+    assert decide(22200, 22000, .Closed) == .Closed
+    assert decide(21500, 22000, .Open) == .Closed
+}

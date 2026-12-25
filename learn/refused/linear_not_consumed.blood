@@ -1,0 +1,7 @@
+namespace refused
+
+linear struct Key { room: u64 }
+
+pub fn lose() {
+    let k = Key { room: 7 }
+}

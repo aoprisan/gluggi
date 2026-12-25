@@ -1,0 +1,10 @@
+namespace refused
+
+struct TooHot { milli: i64 }
+
+fn read(milli: i64) -> i64 fails { TooHot } {
+    if milli > 100000 { fail TooHot { milli } }
+    milli
+}
+
+pub fn half(milli: i64) -> i64 { read(milli)? / 2 }

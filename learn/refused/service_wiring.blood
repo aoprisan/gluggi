@@ -1,0 +1,5 @@
+namespace refused
+
+pub fn is_stale(heard: u64, patience: u64) -> bool {
+    std.sys.Clock.now() - heard >= patience
+}

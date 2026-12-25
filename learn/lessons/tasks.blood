@@ -1,0 +1,45 @@
+namespace learn.tasks
+
+//#region scope
+fn square(n: u64) -> u64 { n * n }
+
+test "two tasks, one scope" {
+    provide { std.tasks.PoolTasks } {
+        let sum = scope { //@scope
+            let a = fork { square(3) } //@a
+            let b = fork { square(4) } //@b
+            std.tasks.Task.join_ok(move a) //@join
+                + std.tasks.Task.join_ok(move b) //@join
+        } //@end
+        assert sum == 25
+    }
+}
+//#end
+
+//#region channel
+pub fn pump(n: u64, room: u64) -> u64 needs { std.tasks.Tasks } {
+    let ch = std.sync.Channel.new<u64>(room)
+    let total = scope {
+        let producer = fork {
+            for i in 1..=n { let _ = ch.send(i) }
+            std.sync.Channel.close(ch)
+        }
+        let sum = 0
+        loop {
+            let x = try { ch.recv()? }
+                catch { std.sync.ChannelClosed { .. } => break }
+            sum += x
+        }
+        std.tasks.Task.join_ok(move producer)
+        sum
+    }
+    std.sync.Channel.release(move ch)
+    total
+}
+
+test "nothing is lost in a small channel" {
+    provide { std.tasks.PoolTasks } {
+        assert pump(100, 4) == 5050
+    }
+}
+//#end

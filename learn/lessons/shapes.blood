@@ -1,0 +1,42 @@
+namespace learn.shapes
+
+//#region climate
+@derive(Copy, Eq, Show)
+pub enum Climate {
+    Waiting,
+    Known { milli: i64, open: bool },
+    Blind,
+}
+
+pub fn describe(c: Climate) -> str {
+    match c { //@match
+        .Waiting => "no reading yet", //@waiting
+        .Known { milli, open: true } => "$milli, vent open", //@open
+        .Known { milli, .. } => "$milli, vent closed", //@closed
+        .Blind => "sensor lost", //@blind
+    }
+}
+//#end
+
+//#region is
+pub fn vent_open(c: Climate) -> bool {
+    if c is .Known { open, .. } { open } else { false }
+}
+
+pub fn doubled(x: Option<u64>) -> u64 {
+    let .Some(n) = x else { return 0 }
+    n * 2
+}
+//#end
+
+test "every arm" {
+    assert describe(.Waiting) == "no reading yet"
+    assert describe(.Known { milli: 24500, open: true }) == "24500, vent open"
+    assert describe(.Known { milli: 21000, open: false }) == "21000, vent closed"
+    assert describe(.Blind) == "sensor lost"
+}
+
+test "is and let-else" {
+    assert vent_open(.Known { milli: 1, open: true }) && !vent_open(.Blind)
+    assert doubled(.Some(4)) == 8 && doubled(.None) == 0
+}

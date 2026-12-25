@@ -1,0 +1,32 @@
+namespace learn.loops
+
+//#region state
+pub fn sum_to(n: u64) -> u64 {
+    loop (i: u64 = 0, acc: u64 = 0) { //@enter
+        if i > n { break acc } //@break
+        continue(i + 1, acc + i) //@continue
+    }
+}
+
+test "adds up" { assert sum_to(4) == 10 }
+//#end
+
+//#region for
+pub fn first_even(xs: Vec<u64>) -> Option<u64> {
+    for x in xs {
+        if x % 2 == 0 { return .Some(x) }
+    }
+    .None
+}
+
+pub fn double_all(mut xs: Vec<u64>) {
+    for x in mut xs { x = x * 2 }
+}
+//#end
+
+test "for" {
+    let xs: Vec<u64> = [3, 6, 7]
+    assert first_even(xs) == .Some(6)
+    double_all(mut xs)
+    assert xs == [6, 12, 14]
+}

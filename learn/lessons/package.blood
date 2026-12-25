@@ -1,0 +1,6 @@
+Package {
+    name: "learn"
+    version: "0.1.0"
+    toolchain: "0.0.22"
+    entry: "learn.start.main"
+}

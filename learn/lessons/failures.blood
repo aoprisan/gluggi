@@ -1,0 +1,32 @@
+namespace learn.failures
+
+//#region climb
+@derive(Copy, Eq, Show)
+pub struct TooHot { milli: i64 }
+
+fn read(milli: i64) -> i64 fails { TooHot } {
+    if milli > 100000 { fail TooHot { milli } } //@fail
+    milli //@ok
+}
+
+fn average(a: i64, b: i64) -> i64 fails { TooHot } {
+    let x = read(a)? //@first
+    let y = read(b)? //@second
+    (x + y) / 2 //@mean
+}
+
+pub fn report(a: i64, b: i64) -> str {
+    try { "average ${average(a, b)?}" } //@try
+    catch { TooHot { milli } => "refused $milli" } //@catch
+}
+//#end
+
+//#region default
+pub fn or_zero(a: i64) -> i64 { read(a) ?? 0 }
+//#end
+
+test "both ways" {
+    assert report(20000, 22000) == "average 21000"
+    assert report(20000, 900000) == "refused 900000"
+    assert or_zero(5) == 5 && or_zero(900000) == 0
+}

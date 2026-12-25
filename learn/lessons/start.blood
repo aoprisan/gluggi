@@ -1,0 +1,15 @@
+namespace learn.start
+
+//#region hello
+pub fn greet(name: str) -> str {
+    "hello, $name"
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out("${greet("blood")}\n")?
+}
+
+test "greets" {
+    assert greet("blood") == "hello, blood"
+}
+//#end

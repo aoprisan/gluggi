@@ -1,0 +1,10 @@
+namespace refused
+
+pub enum Vent { Closed, Open, Stuck }
+
+pub fn word(v: Vent) -> str {
+    match v {
+        .Closed => "closed",
+        .Open => "open",
+    }
+}

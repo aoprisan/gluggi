@@ -1,0 +1,18 @@
+namespace exercises
+
+fn count(text: str) -> u64 { text.len() }
+
+/// The length of both texts together. Count each in a task of its own.
+pub fn both(a: str, b: str) -> u64 needs { std.tasks.Tasks } {
+    //@stub 0
+    scope {
+        let left = fork { count(a) }
+        let right = fork { count(b) }
+        std.tasks.Task.join_ok(move left) + std.tasks.Task.join_ok(move right)
+    }
+    //@end
+}
+
+test "five: two tasks" {
+    provide { std.tasks.PoolTasks } { assert both("gluggi", "blood") == 11 }
+}

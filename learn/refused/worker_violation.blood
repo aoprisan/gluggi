@@ -1,0 +1,8 @@
+namespace refused
+
+pub fn send_away(move xs: Vec<u64>) -> u64 needs { std.tasks.Tasks } {
+    scope {
+        let t = fork { let mine = move xs; mine.len() }
+        std.tasks.Task.join_ok(move t)
+    }
+}

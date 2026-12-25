@@ -1,0 +1,30 @@
+namespace learn.ownership
+
+//#region three
+pub fn total(xs: Vec<u64>) -> u64 { //@total
+    let sum = 0
+    for x in xs { sum += x }
+    sum
+}
+
+pub fn grow(mut xs: Vec<u64>) { xs.push(4) } //@grow
+
+pub fn finish(move xs: Vec<u64>) -> u64 { xs.len() } //@finish
+
+test "borrow, mut, move" {
+    let a: Vec<u64> = [1, 2, 3] //@new
+    let sum = total(a) //@borrow
+    grow(mut a) //@mut
+    let n = finish(move a) //@move
+    assert sum == 6 && n == 4 //@after
+}
+//#end
+
+//#region clone
+test "a clone is a second owner" {
+    let a: Vec<u64> = [1, 2, 3]
+    let b = a.clone()
+    b.push(4)
+    assert a.len() == 3 && b.len() == 4
+}
+//#end

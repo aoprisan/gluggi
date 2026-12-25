@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn Blood</title>
+<meta name="description" content="A short course in the Blood programming language, with animations, real compiler refusals and exercises.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c41a35'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%238d0f24'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#start">Skip to the lessons</a>
+
+<header class="band hero">
+  <div class="intro">
+    <h1>Learn Blood</h1>
+    <p class="lead">Blood is a systems language without a garbage collector and without lifetime syntax. Every value has one owner, and each call says what it does with it. Step through this test to see who holds the numbers.</p>
+  </div>
+  <figure class="play" id="own">
+    {{code lessons/ownership.blood#three}}
+    <div class="stage">
+      <svg viewBox="0 0 560 400" role="img" aria-label="A test and the function it calls, each tied to a tray of numbers on the heap. The tie shows who owns, reads or writes them.">
+        <path id="own-ta" class="tie" d="M186 98C260 98 262 160 330 160"/>
+        <path id="own-tb" class="tie" d="M186 304C260 304 262 242 330 242"/>
+        <g><rect x="16" y="30" width="196" height="118" rx="10" class="box"/><text x="34" y="62" class="t">the test</text>
+          <rect x="34" y="78" width="152" height="46" rx="6" class="slot" id="own-sa"/><text x="50" y="108" class="m" id="own-la">a</text></g>
+        <g id="own-callee"><rect x="16" y="236" width="196" height="118" rx="10" class="box"/><text x="34" y="268" class="t m" id="own-fn">total</text>
+          <rect x="34" y="284" width="152" height="46" rx="6" class="slot"/><text x="50" y="314" class="m">xs</text></g>
+        <rect x="330" y="92" width="212" height="216" rx="16" class="tray"/><text x="436" y="336" class="t" text-anchor="middle">heap</text>
+        <g id="own-cells"></g>
+        <text id="own-na" class="tag" x="262" y="104" text-anchor="middle">owns</text>
+        <text id="own-nb" class="tag" x="262" y="312" text-anchor="middle">reads</text>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li data-at="new"><b>One owner.</b> <code>a</code> owns the buffer. <code>let</code> is mutable, so there is no <code>let mut</code>.</li>
+      <li data-at="borrow"><b>Borrow.</b> A plain parameter only reads. Nothing is copied, and <code>a</code> still owns.</li>
+      <li data-at="mut"><b>Lend for writing.</b> <code>mut</code> stands at the call too, so you can see that <code>a</code> may change. Now there is a 4.</li>
+      <li data-at="move"><b>Give away.</b> <code>move</code> hands the buffer over, and <code>a</code> is empty from here on.</li>
+      <li data-at="after"><b>Freed.</b> <code>finish</code> owned the buffer, so it was freed when <code>finish</code> returned. No collector was needed.</li>
+    </ol>
+  </figure>
+</header>
+
+<nav class="band toc" aria-label="Lessons"><div class="scroll">
+  <a href="#start">Set up</a><a href="#ownership">Ownership</a><a href="#shapes">Enums</a><a href="#loops">Loops</a><a href="#failures">Failures</a><a href="#effects">Effects</a><a href="#linear">Linear types</a><a href="#tasks">Tasks</a><a href="#channels">Channels</a><a href="#greenhouse">A whole program</a><a href="#exercises">Exercises</a><a href="#sheet">Cheat sheet</a>
+</div></nav>
+
+<main>
+<section class="band" id="start">
+  <h2>Set up and say hello</h2>
+  <div class="two">
+    <div>
+      <p>You need Linux, or macOS 15 on Apple silicon, and Clang 16 or newer. This course is written for <b>Blood 0.0.22</b>. Blood is early pre-alpha and changes without notice, so install that version to follow along.</p>
+      <pre class="code sh" tabindex="0"><code>curl -fsSLO https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.sh
+sh install.sh --version 0.0.22
+export PATH="$HOME/.blood/bin:$PATH"
+
+blood new hello
+cd hello
+blood test
+blood run</code></pre>
+      <p>Four commands carry the daily work: <code>blood check</code> for types and ownership, <code>blood test</code>, <code>blood run</code>, and <code>blood guide</code>, which holds the manual for exactly the version you have.</p>
+    </div>
+    <div>
+      {{code lessons/start.blood#hello}}
+      <p>There are no imports: use the full path, such as <code>std.sys.Stdio</code>. The last expression is the result. Tests sit beside the code. <code>needs</code> and <code>fails</code> have lessons of their own below.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="ownership">
+  <h2>Ownership: borrow, <code>mut</code>, <code>move</code></h2>
+  <div class="two">
+    <div>
+      <p>The animation at the top is the whole model. A parameter is a read borrow unless it says <code>mut</code> or <code>move</code>, and the call has to repeat the word. For a method call such as <code>xs.push(4)</code> the receiver is lent for writing without the word.</p>
+      <p>If two places need the same data, make a second owner with <code>.clone()</code>. Nothing is shared or counted behind your back.</p>
+      {{code lessons/ownership.blood#clone}}
+      <p>A <b>view</b>, such as <code>names[0]</code>, borrows from its owner until its last use. The owner cannot change in the meantime.</p>
+      <p class="more">More: <code>blood guide ownership</code></p>
+    </div>
+    <div>
+      {{refused use_after_move}}
+      {{refused live_view}}
+    </div>
+  </div>
+</section>
+
+<section class="band tint" id="shapes">
+  <h2>Enums and <code>match</code></h2>
+  <p class="wide">An enum is one of several shapes, each with its own fields. <code>match</code> tries the arms from the top and takes the first that fits. Pick a value and watch.</p>
+  <figure class="play" id="match">
+    {{code lessons/shapes.blood#climate}}
+    <div class="stage pick">
+      <div class="chips" role="group" aria-label="Value to match">
+        <button type="button" data-v="waiting">.Waiting</button>
+        <button type="button" data-v="open">.Known { milli: 24500, open: true }</button>
+        <button type="button" data-v="closed">.Known { milli: 21000, open: false }</button>
+        <button type="button" data-v="blind">.Blind</button>
+      </div>
+      <ul class="arms" id="match-arms"></ul>
+      <p class="answer" id="match-out" aria-live="polite">Pick a value above.</p>
+    </div>
+  </figure>
+  <div class="two">
+    <div>
+      <p>Because only <code>Known</code> has the field <code>open</code>, a zone that knows nothing cannot have its vent open. The wrong state cannot be written down.</p>
+      <p>For a single case, use <code>is</code> or <code>let … else</code>:</p>
+      {{code lessons/shapes.blood#is}}
+      <p class="more">More: <code>blood guide language</code></p>
+    </div>
+    {{refused non_exhaustive_match}}
+  </div>
+</section>
+
+<section class="band" id="loops">
+  <h2>Loops that carry their state</h2>
+  <p class="wide"><code>loop</code> can hold named values. <code>continue(…)</code> passes the next ones, and <code>break</code> gives the result of the loop.</p>
+  <figure class="play" id="loop">
+    {{code lessons/loops.blood#state}}
+    <div class="stage">
+      <svg viewBox="0 0 560 300" role="img" aria-label="The values i and acc, and one column of cells for each turn of the loop.">
+        <g id="loop-cells"></g>
+        <text x="28" y="44" class="t">i</text><text x="28" y="92" class="big" id="loop-i">0</text>
+        <text x="28" y="144" class="t">acc</text><text x="28" y="192" class="big" id="loop-acc">0</text>
+        <path d="M170 262H540" class="floor"/>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li data-at="enter">The loop starts with <code>i</code> 0 and <code>acc</code> 0.</li>
+      <li data-at="continue">0 is added. The next turn has <code>i</code> 1.</li>
+      <li data-at="continue">1 is added. Both values change at once, in one place.</li>
+      <li data-at="continue">2 is added.</li>
+      <li data-at="continue">3 is added.</li>
+      <li data-at="continue">4 is added, and <code>i</code> is 5.</li>
+      <li data-at="break">5 is more than <code>n</code>, so the loop ends and is worth 10.</li>
+    </ol>
+  </figure>
+  <div class="two">
+    <div>
+      <p>For everything else there is <code>for</code>. It borrows the items, edits them in place with <code>mut</code>, or takes them with <code>move</code>.</p>
+      {{code lessons/loops.blood#for}}
+    </div>
+    {{refused loop_arity_mismatch}}
+  </div>
+</section>
+
+<section class="band tint" id="failures">
+  <h2>Failures are part of the signature</h2>
+  <p class="wide">A function lists what can go wrong after <code>fails</code>. <code>?</code> passes a failure to the caller, and <code>catch</code> ends its climb. Here the second reading is impossible.</p>
+  <figure class="play" id="fail">
+    {{code lessons/failures.blood#climb}}
+    <div class="stage">
+      <svg viewBox="0 0 560 380" role="img" aria-label="Three calls, one inside the other: report, average and read. A failure climbs from read to report.">
+        <g id="fail-0"><rect x="24" y="24" width="512" height="92" rx="10" class="box"/><text x="44" y="78" class="t m">report</text></g>
+        <g id="fail-1"><rect x="64" y="144" width="432" height="92" rx="10" class="box"/><text x="84" y="198" class="t m">average</text></g>
+        <g id="fail-2"><rect x="104" y="264" width="352" height="92" rx="10" class="box"/><text x="124" y="318" class="t m">read</text></g>
+        <g id="fail-dot" class="mover"><circle r="34" class="cell"/><circle r="17" class="dent"/><text class="num" y="5" text-anchor="middle" id="fail-num"></text></g>
+        <text x="330" y="78" class="m" id="fail-out"></text>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li data-at="try"><code>report</code> calls <code>average</code> inside a <code>try</code>.</li>
+      <li data-at="first">The first <code>read</code> gets 20000, which is fine.</li>
+      <li data-at="ok">It returns, and <code>x</code> is 20000.</li>
+      <li data-at="second">The second <code>read</code> gets 900000.</li>
+      <li data-at="fail"><code>fail</code> leaves <code>read</code> at once, with a <code>TooHot</code>.</li>
+      <li data-at="second"><code>?</code> passes it on. <code>average</code> ends here and never divides.</li>
+      <li data-at="catch"><code>catch</code> takes it apart, and the text is “refused 900000”.</li>
+    </ol>
+  </figure>
+  <div class="two">
+    <div>
+      <p>If you only want a fallback, <code>??</code> is enough. It works on a failure and on <code>.None</code>.</p>
+      {{code lessons/failures.blood#default}}
+      <p>These are ordinary returns and not exceptions: a signature without <code>fails</code> cannot fail. A bug, such as an index out of range, is a <b>trap</b>, and that ends the program.</p>
+      <p class="more">More: <code>blood guide effects</code></p>
+    </div>
+    {{refused unhandled_failure}}
+  </div>
+</section>
+
+<section class="band" id="effects">
+  <h2>Effects: say what you need</h2>
+  <p class="wide">A function cannot just look at the clock, the disk or the network. It says <code>needs</code>, and whoever is at the root decides what it gets. So a test can let five seconds pass in no time at all.</p>
+  <figure class="play" id="clock">
+    {{code lessons/effects.blood#clock}}
+    <div class="stage">
+      <svg viewBox="0 0 560 360" role="img" aria-label="is_stale asks for the time through a socket. A test clock is plugged in and moved by hand.">
+        <path d="M250 180H330" class="tie own" id="clock-wire"/>
+        <rect x="20" y="110" width="230" height="140" rx="10" class="box"/>
+        <text x="40" y="150" class="t m">is_stale</text><text x="40" y="180" class="m">needs Clock</text>
+        <text x="40" y="224" class="big" id="clock-ans"></text>
+        <g id="clock-dial"><circle cx="430" cy="170" r="98" class="cell"/><circle cx="430" cy="170" r="76" class="face"/>
+          <path d="M430 102V114M498 170H486M430 238V226M362 170H374" class="tick"/>
+          <g id="clock-hand"><path d="M430 170V116" class="hand"/></g><circle cx="430" cy="170" r="6" class="dent"/>
+          <text x="430" y="304" class="t m" text-anchor="middle">Clock.Test</text><text x="430" y="332" class="m" text-anchor="middle" id="clock-now">0 s</text></g>
+        <circle cx="250" cy="180" r="9" class="socket"/>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li data-at="fixed"><code>provide</code> plugs in a clock that only moves when it is told to.</li>
+      <li data-at="call">It is 0, so nothing is stale yet.</li>
+      <li data-at="ask">The call goes to whatever is plugged in. <code>is_stale</code> does not know that this is a test.</li>
+      <li data-at="advance">The test moves the clock by five seconds. Nobody waits.</li>
+      <li data-at="again">Now the reading is stale.</li>
+    </ol>
+  </figure>
+  <div class="two">
+    <div>
+      <p>You can make services of your own. A <code>service</code> is the list of calls, and a <code>layer</code> answers them.</p>
+      {{code lessons/effects.blood#service}}
+      <p>In <code>main</code>, <code>needs { std.sys.Stdio }</code> is met by the real machine.</p>
+    </div>
+    {{refused service_wiring}}
+  </div>
+</section>
+
+<section class="band tint" id="linear">
+  <h2>Linear types: give it back, once</h2>
+  <p class="wide">Memory frees itself, but a file has to be closed. A <code>linear</code> value has to be used up exactly once, and the compiler counts. <code>defer</code> says how at the moment you get it.</p>
+  <figure class="play" id="defer">
+    {{code lessons/linear.blood#defer}}
+    <div class="stage">
+      <div class="chips" role="group" aria-label="How the write goes">
+        <button type="button" data-v="ok" aria-pressed="true">The write works</button>
+        <button type="button" data-v="bad" aria-pressed="false">The disk is full</button>
+      </div>
+      <svg viewBox="0 0 560 290" role="img" aria-label="A file that is opened, and a note to close it which is carried out whether the write works or not.">
+        <g id="defer-file"><path d="M40 40H190L230 80V250H40Z" class="tray"/><path d="M190 40V80H230" class="fold"/><text x="60" y="76" class="m">note.txt</text>
+          <text x="60" y="130" class="big" id="defer-text"></text><text x="60" y="226" class="t" id="defer-state">open</text></g>
+        <g id="defer-note" class="mover"><rect x="320" y="60" width="210" height="72" rx="8" class="note"/><text x="338" y="90" class="t">on the way out</text><text x="338" y="116" class="m">close(fd)</text></g>
+        <text x="320" y="226" class="t" id="defer-end"></text>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li data-at="open"><code>open</code> gives a file descriptor, which is linear.</li>
+      <li data-at="defer"><code>defer</code> leaves a note: whatever happens, close it.</li>
+      <li data-at="write"><span class="ok">The line is written.</span><span class="bad">The write fails, and <code>?</code> leaves the function here.</span></li>
+      <li data-at="close">The note is carried out, and the file is closed. <span class="bad">Only then does the failure go on to the caller.</span></li>
+    </ol>
+  </figure>
+  <div class="two">
+    <div>
+      <p>Any type of yours can be linear. The one way to be rid of a <code>Key</code> is to take it apart, and here only <code>give_back</code> does that:</p>
+      {{code lessons/linear.blood#key}}
+      <p>Several <code>defer</code>s run in reverse, the last one first. A trap skips them.</p>
+    </div>
+    {{refused linear_not_consumed}}
+  </div>
+</section>
+
+<section class="band" id="tasks">
+  <h2>Tasks stay inside their scope</h2>
+  <p class="wide"><code>fork</code> starts a task, and <code>scope</code> does not end before all of its tasks have. No task outlives the data it borrows.</p>
+  <figure class="play" id="scope">
+    {{code lessons/tasks.blood#scope}}
+    <div class="stage">
+      <svg viewBox="0 0 560 320" role="img" aria-label="A timeline: two tasks start inside a scope and are joined before it ends.">
+        <rect x="90" y="30" width="400" height="220" rx="14" class="scope" id="scope-box"/><text x="108" y="62" class="t">scope</text>
+        <path d="M20 95H540" class="floor"/><text x="20" y="84" class="m">test</text>
+        <path id="scope-now" d="M0 80V110" class="hand"/>
+        <g id="scope-b" class="bar"><path d="M200 95V210" class="tie own"/><rect x="200" y="194" width="220" height="38" rx="19" class="cell"/><text x="220" y="219" class="num">square(4)</text></g>
+        <g id="scope-a" class="bar"><path d="M150 95V150" class="tie own"/><rect x="150" y="136" width="180" height="38" rx="19" class="cell"/><text x="170" y="161" class="num">square(3)</text></g>
+        <g id="scope-ja"><path d="M330 155C360 155 440 150 440 100" class="tie own"/><text x="352" y="146" class="m">9</text></g>
+        <g id="scope-jb"><path d="M420 213C445 213 440 160 440 100" class="tie own"/><text x="454" y="214" class="m">16</text></g>
+        <text x="280" y="300" class="big" text-anchor="middle" id="scope-sum"></text>
+      </svg>
+    </div>
+    <ol class="steps">
+      <li data-at="scope">The scope opens. <code>PoolTasks</code> runs tasks on threads.</li>
+      <li data-at="a">The first task starts, and the test goes on.</li>
+      <li data-at="b">The second one starts, beside the first.</li>
+      <li data-at="join"><code>join_ok</code> waits for each and takes its value. A handle is linear, so you cannot forget it.</li>
+      <li data-at="end">Both are done, and the scope is worth 25.</li>
+    </ol>
+  </figure>
+  <div class="two">
+    <div>
+      <p>A task may borrow what is outside, but may not take it away. For work that needs no handles there are <code>all { a(), b() }</code>, <code>race</code>, <code>with_timeout</code> and <code>std.tasks.par_map</code>.</p>
+      <p class="more">More: <code>blood guide concurrency</code></p>
+    </div>
+    {{refused worker_violation}}
+  </div>
+</section>
+
+<section class="band tint" id="channels">
+  <h2>Channels with little room</h2>
+  <p class="wide">A channel passes values between tasks. If it is bounded and full, <code>send</code> waits, and so a slow reader slows down the writer instead of filling the memory. Make the consumer slow and watch the producer stop.</p>
+  <div class="stage sim" id="chan">
+    <svg viewBox="0 0 640 210" role="img" aria-label="A producer puts cells into a channel with a few places, and a consumer takes them out.">
+      <rect x="12" y="50" width="110" height="100" rx="10" class="box"/><text x="67" y="38" class="t" text-anchor="middle">producer</text>
+      <rect x="518" y="50" width="110" height="100" rx="10" class="box"/><text x="573" y="38" class="t" text-anchor="middle">consumer</text>
+      <g id="chan-slots"></g><g id="chan-items"></g>
+      <text x="67" y="180" class="m" text-anchor="middle" id="chan-p"></text><text x="573" y="180" class="m" text-anchor="middle" id="chan-c"></text>
+    </svg>
+    <div class="knobs">
+      <label>Room <input type="range" id="chan-room" min="1" max="8" value="4"><output id="chan-room-o">4</output></label>
+      <label>Producer speed <input type="range" id="chan-ps" min="1" max="10" value="7"></label>
+      <label>Consumer speed <input type="range" id="chan-cs" min="1" max="10" value="3"></label>
+      <button type="button" id="chan-go">Start</button>
+    </div>
+  </div>
+  <div class="two">
+    {{code lessons/tasks.blood#channel}}
+    <div>
+      <p>The producer closes the channel when it is done. The consumer still gets what is inside, and only then does <code>recv</code> fail with <code>ChannelClosed</code>.</p>
+      <p>The room is the argument of <code>Channel.new</code>. Beware of 0: it means <em>no limit</em>, and not “no room”.</p>
+      <p>Bounded channels that go round in a circle can lock when all are full. <a href="https://github.com/aoprisan/gluggi/blob/main/docs/adr/0002-the-edge-breaks-the-circle.md">This is how gluggi avoids it</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="greenhouse">
+  <h2>A whole program: the greenhouse</h2>
+  <p class="wide"><a href="https://github.com/aoprisan/gluggi">gluggi</a> opens and closes greenhouse vents over MQTT. Its heart is one pure function that takes the time as an argument. Below, the same rule runs in your browser. Take the half degree of slack away and count how often the vent moves.</p>
+  <div class="stage sim house" id="house">
+    <svg viewBox="0 0 420 320" role="img" aria-label="A greenhouse with a vent in its roof.">
+      <rect x="0" y="286" width="420" height="34" class="soil"/>
+      <path d="M50 286V150L210 60L370 150V286Z" id="house-air"/>
+      <path d="M50 150H370M130 286V105M210 286V60M290 286V105M50 218H370" class="pane"/>
+      <g class="plants"><path d="M90 286C90 250 74 244 66 236C88 234 96 250 94 270C100 246 114 240 124 242C116 254 100 262 98 286Z"/><path d="M170 286C170 236 150 228 142 216C170 214 178 238 175 258C182 226 200 222 212 226C200 240 182 250 179 286Z"/><path d="M306 286C306 250 290 244 282 236C304 234 312 250 310 270C316 246 330 240 340 242C332 254 316 262 314 286Z"/></g>
+      <path d="M50 286V150L210 60L370 150V286" class="frame"/>
+      <path d="M226 69L306 114" class="gap"/>
+      <g id="house-vent"><path d="M226 69L306 114" class="vent"/></g>
+      <text x="210" y="196" class="big" text-anchor="middle" id="house-t"></text>
+    </svg>
+    <div class="readout">
+      <svg id="house-chart" viewBox="0 0 520 220" role="img" aria-label="The temperature over time, with the band around the target in which the vent stays as it is."></svg>
+      <p class="json"><span>greenhouse/north/state</span><code id="house-json"></code></p>
+      <div class="knobs">
+        <label>Target <input type="range" id="house-target" min="18" max="26" step="0.5" value="22"><output id="house-target-o">22 °C</output></label>
+        <label class="tickbox"><input type="checkbox" id="house-slack" checked> Half a degree of slack</label>
+        <label class="tickbox"><input type="checkbox" id="house-lost"> Sensor lost</label>
+        <button type="button" id="house-go">Start</button>
+        <p class="count">Vent moves: <b id="house-n">0</b></p>
+      </div>
+    </div>
+  </div>
+  <div class="full">
+    {{code ../zone.blood@pub fn Zone.handle}}
+    {{code ../zone.blood@priv fn decide}}
+  </div>
+  <div class="two">
+    <p>You now know every line of this. <code>mut z</code> lends the zone for writing, <code>match</code> takes the message apart, and there is no <code>needs</code>, because the caller brings the time.</p>
+    <div>
+      <p>Read the program in this order:</p>
+      <ol class="read">
+        <li><a href="https://github.com/aoprisan/gluggi/blob/main/zone.blood"><code>zone.blood</code></a>: the rules. Enums and pure functions.</li>
+        <li><a href="https://github.com/aoprisan/gluggi/blob/main/messages.blood"><code>messages.blood</code></a>: bytes from the network, with typed refusals.</li>
+        <li><a href="https://github.com/aoprisan/gluggi/blob/main/outbox.blood"><code>outbox.blood</code></a> and <a href="https://github.com/aoprisan/gluggi/blob/main/outbox_tests.blood">its tests</a>, which go through every order of events in a small world.</li>
+        <li><a href="https://github.com/aoprisan/gluggi/blob/main/plant.blood"><code>plant.blood</code></a>: tasks, actors and channels.</li>
+        <li><a href="https://github.com/aoprisan/gluggi/blob/main/edge.blood"><code>edge.blood</code></a>: MQTT, and all that can go wrong with it.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="band tint" id="exercises">
+  <h2>Exercises</h2>
+  <div class="two">
+    <p>Five small functions with tests that fail until you have written them. Download them, open the folder and work until <code>blood test</code> is content. To run just one, use <code>blood test -k two</code>.</p>
+    <p><a class="button" href="blood-exercises.zip" download>Download the exercises</a></p>
+  </div>
+  <div class="tasks">
+    <article><h3>1. The hottest reading</h3><p>Loops and <code>Option</code>.</p>{{exercise one_hottest}}</article>
+    <article><h3>2. Add once</h3><p><code>mut</code>, <code>move</code> and who owns the name.</p>{{exercise two_add_once}}</article>
+    <article><h3>3. A percentage</h3><p>Turn the library’s failures into your own.</p>{{exercise three_percent}}</article>
+    <article><h3>4. The vent</h3><p>The rule from the greenhouse, by yourself.</p>{{exercise four_vent}}</article>
+    <article><h3>5. Two tasks</h3><p><code>scope</code>, <code>fork</code> and <code>join_ok</code>.</p>{{exercise five_parallel}}</article>
+  </div>
+</section>
+
+<section class="band" id="sheet">
+  <h2>Cheat sheet for people who know Rust</h2>
+  <table>
+    <thead><tr><th>Rust</th><th>Blood</th><th>Remember</th></tr></thead>
+    <tbody>
+      <tr><td><code>f(&amp;x)</code></td><td><code>f(x)</code></td><td>Reading is the default</td></tr>
+      <tr><td><code>f(&amp;mut x)</code></td><td><code>f(mut x)</code></td><td>Also in the signature: <code>mut x: T</code></td></tr>
+      <tr><td><code>f(x)</code></td><td><code>f(move x)</code></td><td>Also in the signature: <code>move x: T</code></td></tr>
+      <tr><td><code>let mut n = 0;</code></td><td><code>let n = 0</code></td><td><code>let</code> is mutable, <code>;</code> is optional</td></tr>
+      <tr><td><code>std::mem::take</code></td><td><code>std.mem.take</code></td><td>Dots everywhere, no imports</td></tr>
+      <tr><td><code>Some(3)</code></td><td><code>.Some(3)</code></td><td>With the dot, where the type is known</td></tr>
+      <tr><td><code>-&gt; Result&lt;T, E&gt;</code></td><td><code>-&gt; T fails { E }</code></td><td><code>try f()</code> makes a <code>Result</code> of it</td></tr>
+      <tr><td><code>f().unwrap_or(0)</code></td><td><code>f() ?? 0</code></td><td>For failures and for <code>.None</code></td></tr>
+      <tr><td><code>if let Some(v) = x</code></td><td><code>if x is .Some(v)</code></td><td>An expression, so it goes with <code>&amp;&amp;</code></td></tr>
+      <tr><td><code>n as u64</code></td><td><code>n.to_u64()</code></td><td>What does not fit wraps</td></tr>
+      <tr><td><code>format!("{x}")</code></td><td><code>"$x"</code></td><td><code>"${a.b}"</code> for anything longer</td></tr>
+      <tr><td><code>|x| x + 1</code></td><td><code>{ x =&gt; x + 1 }</code></td><td>Only as an argument, never stored</td></tr>
+      <tr><td><code>#[derive(Clone)]</code></td><td>nothing</td><td><code>.clone()</code> is built in</td></tr>
+      <tr><td><code>#[test] fn t()</code></td><td><code>test "t" { }</code></td><td><code>?</code> is allowed inside</td></tr>
+    </tbody>
+  </table>
+  <h3>Where to go next</h3>
+  <ul class="next">
+    <li><code>blood guide list</code> shows all topics of the manual you have installed; start with <code>traps</code>.</li>
+    <li><code>blood show std.Vec.push</code> shows the source of anything, and <code>blood map --sig std/FILE.blood</code> the signatures in a file.</li>
+    <li><a href="https://github.com/anomalyco/blood/blob/v0.0.22/docs/guide/README.md">The guide</a> and <a href="https://github.com/anomalyco/blood/blob/v0.0.22/examples/README.md">the examples</a> in Blood’s repository, at this version.</li>
+    <li><a href="https://github.com/aoprisan/leikari">leikari</a> for actors, <a href="https://github.com/aoprisan/kvisl">kvisl</a> for streams and <a href="https://github.com/aoprisan/skeyti">skeyti</a> for MQTT.</li>
+  </ul>
+</section>
+</main>
+
+<footer class="band">
+  <p>All Blood code here is compiled and tested with Blood 0.0.22 each time the page is built, and the refusals are the compiler’s own words. An unofficial course, <a href="https://github.com/aoprisan/gluggi/tree/main/learn">part of gluggi</a>.</p>
+</footer>
+<script src="learn.js"></script>
+</body>
+</html>

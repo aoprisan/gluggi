@@ -1,0 +1,19 @@
+namespace exercises
+
+/// The highest reading, or `.None` if there is none.
+pub fn hottest(readings: Vec<i64>) -> Option<i64> {
+    //@stub .None
+    let best: Option<i64> = .None
+    for r in readings {
+        if best is .Some(b) && b >= r { continue }
+        best = .Some(r)
+    }
+    best
+    //@end
+}
+
+test "one: the hottest" {
+    assert hottest([]) == .None
+    assert hottest([-5000, -7000]) == .Some(-5000)
+    assert hottest([21000, 24500, 19000]) == .Some(24500)
+}

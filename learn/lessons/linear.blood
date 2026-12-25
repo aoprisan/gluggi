@@ -1,0 +1,32 @@
+namespace learn.linear
+
+//#region key
+pub linear struct Key { room: u64 }
+
+pub fn take(room: u64) -> Key { Key { room } }
+pub fn give_back(move k: Key) -> u64 {
+    let Key { room } = move k
+    room
+}
+//#end
+
+//#region defer
+fn write_line(path: str, line: str) -> ()
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open(path, std.sys.OpenHow.Truncate)? //@open
+    defer std.sys.Fs.close_quiet(move fd) //@defer
+    std.sys.Fs.write_all(fd, line)? //@write
+} //@close
+
+test "in memory, no disk" {
+    provide { std.sys.MemFs } {
+        write_line("note.txt", "hi")?
+        assert std.sys.Fs.read_text("note.txt")? == "hi"
+    }
+}
+//#end
+
+test "a key goes back once" {
+    let k = take(7)
+    assert give_back(move k) == 7
+}

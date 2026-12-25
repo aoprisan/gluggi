@@ -21,3 +21,7 @@ ci: fetch check test
 # Against a Mosquitto of its own on 127.0.0.1; needs mosquitto and its clients
 interop:
     interop/run.sh
+
+# The learning site: checks every lesson, then writes learn/_site
+learn:
+    learn/build.py

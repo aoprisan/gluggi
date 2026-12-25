@@ -1,0 +1,39 @@
+namespace learn.effects
+
+//#region clock
+/// Times are nanoseconds.
+pub fn is_stale(heard: u64, patience: u64) -> bool needs { std.sys.Clock } {
+    std.sys.Clock.now() - heard >= patience //@ask
+}
+
+test "five seconds in no time" {
+    provide { std.sys.Clock.Test } { //@fixed
+        let heard = std.sys.Clock.now()
+        assert !is_stale(heard, 5000000000) //@call
+        std.sys.Clock.Test.advance(std.time.seconds(5)) //@advance
+        assert is_stale(heard, 5000000000) //@again
+    }
+}
+//#end
+
+//#region service
+pub service Greeter {
+    fn word() -> str
+}
+
+pub layer Greeter.Plain: Greeter { fn word() -> str { "hello" } }
+pub layer Greeter.Loud: Greeter { fn word() -> str { "HELLO" } }
+
+pub fn welcome(name: str) -> str needs { Greeter } {
+    "${Greeter.word()}, $name"
+}
+
+test "same code, two layers" {
+    provide { Greeter.Plain } {
+        assert welcome("Ada") == "hello, Ada"
+    }
+    provide { Greeter.Loud } {
+        assert welcome("Ada") == "HELLO, Ada"
+    }
+}
+//#end
