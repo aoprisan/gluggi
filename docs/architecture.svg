@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 26 1166 578" width="1166" height="578" role="img" aria-label="Messages from the MQTT server enter the edge thread, go through the inbound stream to one actor per zone, and the actors' reports go through the outbound stream and the outbox back to the server.">
+<style>
+text { font: 13.5px "Helvetica Neue", Helvetica, Arial, sans-serif }
+.h { font-size: 16px; font-weight: 700 }
+.b { font-size: 14.5px; font-weight: 700 }
+.l { font-weight: 600 }
+.s { font-size: 13px }
+.card, .q { stroke-width: 1.5 }
+.ln { fill: none; stroke-width: 3 }
+.bg { fill: #fbfbf2 }
+text { fill: #13242e }
+.sea, .note { fill: #bfe3ee }
+.card { fill: #ffffff; stroke: #13242e }
+.q { fill: #ffffff }
+.ln.in, .q.in { stroke: #d6127e }
+.ln.out, .q.out { stroke: #a8551b }
+.tip-in { fill: #d6127e }
+.tip-out { fill: #a8551b }
+@media (prefers-color-scheme: dark) {
+.bg { fill: #0d1c24 }
+text { fill: #eef3ea }
+.sea, .note { fill: #1c4353 }
+.card { fill: #142a35; stroke: #eef3ea }
+.q { fill: #142a35 }
+.ln.in, .q.in { stroke: #ff6fb8 }
+.ln.out, .q.out { stroke: #eda268 }
+.tip-in { fill: #ff6fb8 }
+.tip-out { fill: #eda268 }
+}
+</style>
+<defs>
+<marker id="in" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" class="tip-in"/></marker>
+<marker id="out" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" class="tip-out"/></marker>
+</defs>
+<rect x="-8" y="26" width="1166" height="578" rx="8" class="bg"/>
+<rect x="16" y="50" width="124" height="530" rx="6" class="sea"/>
+<text x="78" y="84" class="h" text-anchor="middle">MQTT server</text>
+<text x="78" y="104" class="s" text-anchor="middle">Mosquitto</text>
+<rect x="262" y="50" width="190" height="530" rx="6" class="card"/>
+<text x="278" y="80" class="h" text-anchor="start">Edge</text>
+<text x="278" y="100" class="s" text-anchor="start">1 thread, skeyti</text>
+<text x="278" y="146" class="b" text-anchor="start">decode</text>
+<text x="278" y="164" class="s" text-anchor="start">refuses bad topics</text>
+<text x="278" y="181" class="s" text-anchor="start">and values</text>
+<rect x="272" y="300" width="170" height="104" rx="6" class="note"/>
+<text x="357" y="326" class="b" text-anchor="middle">Breaks the circle</text>
+<text x="357" y="346" class="s" text-anchor="middle">empties the wire first,</text>
+<text x="357" y="363" class="s" text-anchor="middle">only then waits for</text>
+<text x="357" y="380" class="s" text-anchor="middle">room in the plant</text>
+<text x="278" y="470" class="b" text-anchor="start">outbox</text>
+<text x="278" y="488" class="s" text-anchor="start">newest message per</text>
+<text x="278" y="505" class="s" text-anchor="start">topic, until the server</text>
+<text x="278" y="522" class="s" text-anchor="start">acknowledges it</text>
+<rect x="628" y="96" width="168" height="122" rx="6" class="card"/>
+<text x="644" y="124" class="h" text-anchor="start">Inbound stream</text>
+<text x="644" y="144" class="s" text-anchor="start">1 thread, kvisl</text>
+<text x="644" y="174" class="s" text-anchor="start">average per zone</text>
+<text x="644" y="191" class="s" text-anchor="start">and window</text>
+<rect x="628" y="428" width="168" height="122" rx="6" class="card"/>
+<text x="644" y="456" class="h" text-anchor="start">Outbound stream</text>
+<text x="644" y="476" class="s" text-anchor="start">1 thread, kvisl</text>
+<text x="644" y="506" class="s" text-anchor="start">drops what has not</text>
+<text x="644" y="523" class="s" text-anchor="start">changed, encodes</text>
+<rect x="900" y="50" width="234" height="530" rx="6" class="sea"/>
+<text x="916" y="80" class="h" text-anchor="start">Zone actors</text>
+<text x="916" y="100" class="s" text-anchor="start">1 thread each, leikari group</text>
+<rect x="948" y="122" width="172" height="82" rx="6" class="card"/>
+<text x="962" y="147" class="b" text-anchor="start">north</text>
+<text x="962" y="167" class="s" text-anchor="start">state: air, target,</text>
+<text x="962" y="184" class="s" text-anchor="start">vent</text>
+<rect x="916" y="141" width="16" height="11" class="q in"/>
+<rect x="916" y="152" width="16" height="11" class="q in"/>
+<rect x="916" y="163" width="16" height="11" class="q in"/>
+<rect x="916" y="174" width="16" height="11" class="q in"/>
+<path d="M932 163H944" class="ln in" marker-end="url(#in)"/>
+<rect x="948" y="218" width="172" height="82" rx="6" class="card"/>
+<text x="962" y="243" class="b" text-anchor="start">south</text>
+<text x="962" y="263" class="s" text-anchor="start">state: air, target,</text>
+<text x="962" y="280" class="s" text-anchor="start">vent</text>
+<rect x="916" y="237" width="16" height="11" class="q in"/>
+<rect x="916" y="248" width="16" height="11" class="q in"/>
+<rect x="916" y="259" width="16" height="11" class="q in"/>
+<rect x="916" y="270" width="16" height="11" class="q in"/>
+<path d="M932 259H944" class="ln in" marker-end="url(#in)"/>
+<text x="916" y="328" class="s" text-anchor="start">A bounded mailbox each.</text>
+<text x="916" y="346" class="s" text-anchor="start">Up to 50 zones.</text>
+<text x="916" y="378" class="s" text-anchor="start">restart: state starts over</text>
+<text x="916" y="474" class="s" text-anchor="start">after every message, says</text>
+<text x="916" y="491" class="s" text-anchor="start">its whole state</text>
+<path d="M140 150H254" class="ln in"  marker-end="url(#in)"/>
+<text x="197" y="120" class="l" text-anchor="middle">temperature</text>
+<text x="197" y="138" class="l" text-anchor="middle">target, reset</text>
+<path d="M452 150H620" class="ln in"  marker-end="url(#in)"/>
+<text x="536" y="132" class="l" text-anchor="middle">readings</text>
+<rect x="514" y="142" width="11" height="16" class="q in"/>
+<rect x="525" y="142" width="11" height="16" class="q in"/>
+<rect x="536" y="142" width="11" height="16" class="q in"/>
+<rect x="547" y="142" width="11" height="16" class="q in"/>
+<path d="M796 150H892" class="ln in"  marker-end="url(#in)"/>
+<text x="844" y="138" class="l" text-anchor="middle">averages</text>
+<path d="M452 258H892" class="ln in"  marker-end="url(#in)"/>
+<text x="672" y="248" class="l" text-anchor="middle">target, straight to the mailbox</text>
+<path d="M452 374H892" class="ln in" stroke-dasharray="7 5" marker-end="url(#in)"/>
+<text x="672" y="364" class="l" text-anchor="middle">reset, a call to the group</text>
+<path d="M900 486H804" class="ln out"  marker-end="url(#out)"/>
+<text x="848" y="468" class="l" text-anchor="middle">reports</text>
+<rect x="830" y="478" width="11" height="16" class="q out"/>
+<rect x="841" y="478" width="11" height="16" class="q out"/>
+<rect x="852" y="478" width="11" height="16" class="q out"/>
+<rect x="863" y="478" width="11" height="16" class="q out"/>
+<path d="M628 486H460" class="ln out"  marker-end="url(#out)"/>
+<text x="540" y="468" class="l" text-anchor="middle">wire</text>
+<rect x="522" y="478" width="11" height="16" class="q out"/>
+<rect x="533" y="478" width="11" height="16" class="q out"/>
+<rect x="544" y="478" width="11" height="16" class="q out"/>
+<rect x="555" y="478" width="11" height="16" class="q out"/>
+<path d="M262 486H148" class="ln out"  marker-end="url(#out)"/>
+<text x="201" y="450" class="l" text-anchor="middle">state, vent</text>
+<text x="201" y="468" class="l" text-anchor="middle">online / offline</text>
+<text x="201" y="510" class="s" text-anchor="middle">retained, QoS 1</text>
+</svg>

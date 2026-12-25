@@ -17,6 +17,10 @@ The name: Icelandic for "window".
 
 ## How it fits together
 
+![A message comes from the MQTT server to the edge, goes through the inbound stream to its zone's actor, and what the actor says goes through the outbound stream and the outbox back to the server.](docs/architecture.svg)
+
+A row of cells is a bounded channel with room for 64. The dashed arrow is a direct call, not a message. In short:
+
 ```text
              temperature                                              state, vent
 MQTT --> edge ----------> [average per zone and window] --> actor --> [only changes] --> outbox --> MQTT
