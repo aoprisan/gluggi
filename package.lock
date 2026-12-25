@@ -4,15 +4,15 @@ Lock {
       name: "kvisl"
       url: "https://github.com/aoprisan/kvisl.git"
       version: "0.1.0"
-      commit: "6621cf2f7064d31c8d004dfcb64376de37f12366"
-      hash: "blake3:7f67edf8a52b63ffef752b2681bb9529edfa95796078e6c71da2c8f6cab4fdc3"
+      commit: "7e9ff4c391f2d5b534464869d43642363d9860c3"
+      hash: "blake3:b5d768168b8be87997f840f2d5b3cc9e4c648828ea7e426cb7c60dc32d1f46a8"
     }
     LockedDep {
       name: "leikari"
       url: "https://github.com/aoprisan/leikari.git"
       version: "0.1.0"
-      commit: "ae0521cfd78e6537a111a842cf2f91c28a872781"
-      hash: "blake3:bfb034ee3c7d43c1247545275d880f4eb09723ca06cdded76156c1fbe1619873"
+      commit: "e9fab930996f3da4c759ff678cad4eacb47a3040"
+      hash: "blake3:d8a50c6040a35a2e97a865ae0a4b1eb3705cdb93a5730b4c74e1e81f6b6a7d91"
       caps: [.Clock, .Random, .Scheduler]
     }
     LockedDep {
