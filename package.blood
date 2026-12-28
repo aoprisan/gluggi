@@ -1,7 +1,7 @@
 Package {
     name: "gluggi"
     version: "0.1.0"
-    toolchain: "0.0.23"
+    toolchain: "0.0.25"
     entry: "gluggi.main"
     caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler, .Fs]
     deps: [

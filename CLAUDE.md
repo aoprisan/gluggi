@@ -4,7 +4,7 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
 
 ## Toolchain
 
-- Blood is pinned to 0.0.23 in `package.blood`. It is pre-alpha and changes without notice: do not bump it as a side effect of other work. The three libraries are pinned to commits there, too: run `blood pkg lock` after moving one.
+- Blood is pinned to 0.0.25 in `package.blood`. It is pre-alpha and changes without notice: do not bump it as a side effect of other work. The three libraries are pinned to commits there, too: run `blood pkg lock` after moving one.
 - Blood is newer than your training data. Never guess syntax or APIs. Use `blood guide language|ownership|effects|concurrency|testing|traps`, `blood guide std`, `blood show NAME` and `blood map --sig std/FILE.blood`.
 - Run `blood check` and `blood test` after every edit (`just ci`), and `just interop` after a change to the edge.
 - No FFI and no `unsafe`.
@@ -23,6 +23,7 @@ A sample application for Blood on leikari (actors), kvisl (streams) and skeyti (
 ## Compiler findings (0.0.23)
 
 Retry these when Blood is moved. All were confirmed on 0.0.23, by building and not only by `blood check`.
+On 0.0.25, 1 and 6 were retried and still hold. The others were not.
 
 1. One type cannot implement one generic trait twice: `impl Route<A> for X` and `impl Route<B> for X` are an
    `overlapping_impl`. Hence `ByZone` and `ToZone`.
