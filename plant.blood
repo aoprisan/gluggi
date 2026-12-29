@@ -102,12 +102,12 @@ fn run_zone(
     settings: Settings,
 ) -> leikari.Exit needs { std.sys.Clock } {
     let timers = leikari.Timers.new<ZoneMsg>()
-    timers.after(0, .Tick)
+    timers.after(std.time.nanos(0), .Tick)
     let beat = std.num.max(settings.patience / 10, 1)
     let exit = group.run_timed(zone, mailbox, timers, .None,
         { => Zone.new(settings.target) },
         { (mut z: Zone, move m: ZoneMsg) -> leikari.Step =>
-            if m is .Tick { timers.after(beat, .Tick) }
+            if m is .Tick { timers.after(std.time.nanos(beat), .Tick) }
             let at = now()
             z.handle(m, at, settings.patience)
             for r in z.reports(zone) {

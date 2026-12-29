@@ -1,13 +1,13 @@
 Package {
     name: "gluggi"
     version: "0.1.0"
-    toolchain: "0.0.25"
+    toolchain: "0.0.26"
     entry: "gluggi.main"
     caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler, .Fs]
     deps: [
         Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "dfbbd772fc745fff14254e895a265ac9583f6981" }, caps: [.Net, .Clock, .Fs, .Random] }
-        Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "7e9ff4c391f2d5b534464869d43642363d9860c3" } }
-        Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "e9fab930996f3da4c759ff678cad4eacb47a3040" }, caps: [.Clock, .Random, .Scheduler] }
+        Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "e837be9d348c72e4d26043e42e91fb0449452a3b" } }
+        Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "0802ae4b5a5cc574a9839717ba6a353f5ea5ba29" }, caps: [.Clock, .Random, .Scheduler] }
     ]
     // For the machine's certificates. We use no TLS, but Blood wants it granted all the same.
     grants: [Grant { via: ["skeyti", "tls"], caps: [.Fs] }]
