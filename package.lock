@@ -4,15 +4,16 @@ Lock {
       name: "kvisl"
       url: "https://github.com/aoprisan/kvisl.git"
       version: "0.1.0"
-      commit: "7e9ff4c391f2d5b534464869d43642363d9860c3"
-      hash: "blake3:b5d768168b8be87997f840f2d5b3cc9e4c648828ea7e426cb7c60dc32d1f46a8"
+      commit: "e837be9d348c72e4d26043e42e91fb0449452a3b"
+      hash: "blake3:614a75d091d9d77f4994aad5cca42f9683b38ae4ebf77acecd369d31fd727a01"
     }
     LockedDep {
       name: "leikari"
       url: "https://github.com/aoprisan/leikari.git"
       version: "0.1.0"
-      commit: "e9fab930996f3da4c759ff678cad4eacb47a3040"
-      hash: "blake3:d8a50c6040a35a2e97a865ae0a4b1eb3705cdb93a5730b4c74e1e81f6b6a7d91"
+      commit: "0802ae4b5a5cc574a9839717ba6a353f5ea5ba29"
+      hash: "blake3:600b2de58c97ef6e54747a961d840c47ce9162cd697925aa931dc0b5f1a5c68f"
+      deps: ["sponn"]
       caps: [.Clock, .Random, .Scheduler]
     }
     LockedDep {
@@ -25,12 +26,20 @@ Lock {
       caps: [.Clock, .Fs, .Net, .Random]
     }
     LockedDep {
+      name: "sponn"
+      url: "https://github.com/aoprisan/sponn.git"
+      version: "0.1.1"
+      ref: "refs/tags/v0.1.1"
+      commit: "83064b4b81fa5c2d89959033eb6a5de18ad8cdaa"
+      hash: "blake3:4b4c4e05c3a3d2348d20db94d93aa25d85f03af7eecb42875e4e57a1a3beab4e"
+    }
+    LockedDep {
       name: "tls"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.25"
-      commit: "427981f4d5a53da52eaa1f70b75170bd23c2de46"
-      hash: "blake3:d93e44a6d2fa149207fed7d2b40b3f12e86bec681b75b3934ff607aa8d1a4136"
+      ref: "refs/tags/v0.0.26"
+      commit: "5e39bf1df33b6f948a10ad29dc8060682bf0233d"
+      hash: "blake3:51a776daeb370556ffca449b970638b07023084b3a419c43ab3a1abe1dbda80f"
       path: "pkg/tls"
       caps: [.Fs]
     }
@@ -38,9 +47,9 @@ Lock {
       name: "verify"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.25"
-      commit: "427981f4d5a53da52eaa1f70b75170bd23c2de46"
-      hash: "blake3:aba798d9b2015ce8b0b00bd7c4b261c4eb4dce4e5ebe5681493b44d6226e4b0a"
+      ref: "refs/tags/v0.0.26"
+      commit: "5e39bf1df33b6f948a10ad29dc8060682bf0233d"
+      hash: "blake3:d25cf4bb535f147a3b9029e4cf117ea87a2aa94edfaf9d0b1d82c877823243f1"
       path: "pkg/verify"
       test_only: true
     }
