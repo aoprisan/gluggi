@@ -3,25 +3,25 @@ Lock {
     LockedDep {
       name: "kvisl"
       url: "https://github.com/aoprisan/kvisl.git"
-      version: "0.1.0"
-      commit: "e837be9d348c72e4d26043e42e91fb0449452a3b"
-      hash: "blake3:614a75d091d9d77f4994aad5cca42f9683b38ae4ebf77acecd369d31fd727a01"
+      version: "0.2.1"
+      commit: "70876aa9bee80852e3c97852ca8f706bb24503e6"
+      hash: "blake3:a02ea0f1906c5eba7ee054c2142ad42a34a32df4fcd8b1db7347a0d58cf1e190"
     }
     LockedDep {
       name: "leikari"
       url: "https://github.com/aoprisan/leikari.git"
-      version: "0.1.0"
-      commit: "0802ae4b5a5cc574a9839717ba6a353f5ea5ba29"
-      hash: "blake3:600b2de58c97ef6e54747a961d840c47ce9162cd697925aa931dc0b5f1a5c68f"
+      version: "0.2.1"
+      commit: "5e451f171a693e0714ffb4b2fd2accd1743dd083"
+      hash: "blake3:7859431b1add76a9e89c6fd928b15e60d7843939783c25f843346fb9aa624664"
       deps: ["sponn"]
       caps: [.Clock, .Random, .Scheduler]
     }
     LockedDep {
       name: "skeyti"
       url: "https://github.com/aoprisan/skeyti.git"
-      version: "0.1.0"
-      commit: "dfbbd772fc745fff14254e895a265ac9583f6981"
-      hash: "blake3:08d2f8ac595a3721562446ef7d57b5cb0e1d1d0241f5e43157e31e39fc343a08"
+      version: "0.3.2"
+      commit: "a606dfc08ce08f51809dc6c34d8d275418aa0c05"
+      hash: "blake3:167dc90c5914e053199b57d0a909e87e855c74052d855920cb00e7158635afd7"
       deps: ["tls"]
       caps: [.Clock, .Fs, .Net, .Random]
     }
@@ -37,9 +37,9 @@ Lock {
       name: "tls"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.26"
-      commit: "5e39bf1df33b6f948a10ad29dc8060682bf0233d"
-      hash: "blake3:51a776daeb370556ffca449b970638b07023084b3a419c43ab3a1abe1dbda80f"
+      ref: "refs/tags/v0.0.27"
+      commit: "635fdfc3b31d20361847ba01d5da6d3fd8193937"
+      hash: "blake3:6c315a5e53211887be3b0b0edb6c065fd3a0482acc2735fdf66d8bd797dd152b"
       path: "pkg/tls"
       caps: [.Fs]
     }
@@ -47,9 +47,9 @@ Lock {
       name: "verify"
       url: "https://github.com/anomalyco/blood.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.0.26"
-      commit: "5e39bf1df33b6f948a10ad29dc8060682bf0233d"
-      hash: "blake3:d25cf4bb535f147a3b9029e4cf117ea87a2aa94edfaf9d0b1d82c877823243f1"
+      ref: "refs/tags/v0.0.27"
+      commit: "635fdfc3b31d20361847ba01d5da6d3fd8193937"
+      hash: "blake3:d1f071c3f44a5455db67fe85210b6ce3425b7e9b32ed8f49f118ddfca0f45721"
       path: "pkg/verify"
       test_only: true
     }
