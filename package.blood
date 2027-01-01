@@ -1,13 +1,13 @@
 Package {
     name: "gluggi"
     version: "0.1.0"
-    toolchain: "0.0.28"
+    toolchain: "0.0.30"
     entry: "gluggi.main"
     caps: [.Net, .Clock, .Env, .Process, .Stdio, .Random, .Scheduler, .Fs]
     deps: [
-        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "a606dfc08ce08f51809dc6c34d8d275418aa0c05" }, caps: [.Net, .Clock, .Fs, .Random] }
-        Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "70876aa9bee80852e3c97852ca8f706bb24503e6" } }
-        Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "5e451f171a693e0714ffb4b2fd2accd1743dd083" }, caps: [.Clock, .Random, .Scheduler] }
+        Dep { name: "skeyti", source: .Git { url: "https://github.com/aoprisan/skeyti.git", rev: "49179b42ad96584596cde502cbc83b72a0e3fd3f" }, caps: [.Net, .Clock, .Fs, .Random] }
+        Dep { name: "kvisl", source: .Git { url: "https://github.com/aoprisan/kvisl.git", rev: "56f3160d88409cf84dac8c90b54c5d2707bbf2d6" } }
+        Dep { name: "leikari", source: .Git { url: "https://github.com/aoprisan/leikari.git", rev: "dd9450192063c6b27ef226fd42c6a2b5b312e0da" }, caps: [.Clock, .Random, .Scheduler] }
     ]
     // For the machine's certificates. We use no TLS, but Blood wants it granted all the same.
     grants: [Grant { source: .Blood, via: ["skeyti", "tls"], caps: [.Fs] }]
